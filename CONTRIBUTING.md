@@ -13,12 +13,13 @@ node dist/cli.js --help
 npm run check
 ```
 
-Use a temporary directory or the ignored `./.lxbrain` directory for manual checks. Pass `--dir` on every command to avoid touching your personal workspace.
+Use temporary directories for manual checks. Pass `--dir` on every command or test discovery from a temporary project. Set `LXBRAIN_HOME` to a separate absolute temporary path when testing `--with-global`.
 
 ## Code layout
 
 - `src/cli.ts` handles arguments, output and exit codes.
-- `src/core.ts` handles workspace selection and memory operations.
+- `src/core.ts` handles personal memory and shared entry formatting.
+- `src/project.ts` handles project discovery, decisions, tasks and the combined view.
 - `src/storage.ts` owns filesystem checks, exclusive creation and append-only writes.
 - `src/templates.ts` holds the generic Markdown templates.
 
@@ -45,14 +46,14 @@ Add a regression test for bug fixes. Use temporary workspaces and exercise failu
 
 ## Release checks
 
-Use Semantic Versioning. Review the version, changelog, license, public package metadata and the contents of the actual tarball. For the initial release, run these checks from a clean checkout after `npm run check`.
+Use Semantic Versioning. Review the version, changelog, license, public package metadata and the contents of the actual tarball. Run these checks from a clean checkout after `npm run check`.
 
 ```sh
 npm whoami
 npm view lxbrain version
-npm pack
-tar -tzf lxbrain-0.1.0.tgz
-npm publish ./lxbrain-0.1.0.tgz --access public --dry-run
+archive=$(npm pack --silent)
+tar -tzf "$archive"
+npm publish "./$archive" --access public --dry-run
 ```
 
-A registry lookup returning 404 does not reserve the name. A dry run does not prove that the account can publish it. Public releases require explicit maintainer approval. CI only runs checks.
+Check that the archive contains only the license, README, npm manifest and expected compiled modules. A dry run does not prove that the account can publish. Public releases require explicit maintainer approval. CI only runs checks.

@@ -2,7 +2,17 @@
 
 LxBrain follows [Semantic Versioning](https://semver.org/).
 
-## 0.1.0 — Unreleased
+## 0.2.0 — Unreleased
+
+### Added
+
+- Independent project workspaces with editable `context.md`, `decisions.md` and `tasks.md`.
+- Project discovery from subdirectories, bounded by the nearest workspace, Git root and home directory.
+- `decision add` with a required `--why` rationale and `task add` with Markdown checkboxes.
+- `project show` with named sources and optional personal context via `--with-global`.
+- Checks for nested workspaces, partial initialization, symbolic links and compatibility with 0.1.0 files.
+
+## 0.1.0 — 2026-12-18
 
 ### Added
 
