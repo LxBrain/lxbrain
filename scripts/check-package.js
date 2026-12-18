@@ -1,0 +1,61 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { env, execPath, platform, stdout } from 'node:process';
+
+const root = join(import.meta.dirname, '..');
+const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+const temp = mkdtempSync(join(tmpdir(), 'lxbrain-package-'));
+
+function npm(cwd, args) {
+  return execFileSync(execPath, [env.npm_execpath, ...args], { cwd, encoding: 'utf8' });
+}
+
+function cli(...args) {
+  return execFileSync(join(temp, 'node_modules', '.bin', 'lxbrain'), args, {
+    cwd: temp,
+    encoding: 'utf8',
+    env: { ...env, LXBRAIN_HOME: join(temp, 'test workspace') },
+    shell: platform === 'win32',
+  });
+}
+
+try {
+  const [archive] = JSON.parse(npm(root, ['pack', '--json', '--pack-destination', temp]));
+  assert.equal(archive.id, `lxbrain@${pkg.version}`);
+  assert.deepEqual(archive.files.map(({ path }) => path).sort(), [
+    'LICENSE',
+    'README.md',
+    'dist/cli.js',
+    'dist/core.js',
+    'dist/storage.js',
+    'dist/templates.js',
+    'package.json',
+  ]);
+  assert.deepEqual(pkg.dependencies ?? {}, {});
+
+  npm(temp, [
+    'install',
+    '--prefix',
+    temp,
+    '--no-save',
+    '--offline',
+    '--no-audit',
+    '--no-fund',
+    '--ignore-scripts',
+    join(temp, archive.filename),
+  ]);
+  assert.equal(cli('--version').trim(), pkg.version);
+  assert.match(cli('init'), /Initialized/);
+  assert.match(cli('profile', 'show'), /^# User Profile/);
+  cli('memory', 'add', 'offline-test');
+  assert.match(cli('init'), /No files changed/);
+  assert.match(cli('memory', 'show'), /offline-test/);
+  stdout.write(
+    `Verified ${archive.id}: ${archive.files.length} files, offline installation and CLI passed.\n`,
+  );
+} finally {
+  rmSync(temp, { recursive: true, force: true });
+}

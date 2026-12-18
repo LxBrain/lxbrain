@@ -1,0 +1,5 @@
+package-lock.json
+dist/
+.lxbrain/
+profile.md
+memory.md
