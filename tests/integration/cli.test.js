@@ -1,34 +1,11 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { env, execPath } from 'node:process';
 import { test } from 'node:test';
-import { URL, fileURLToPath } from 'node:url';
-import { temporaryDirectory } from '../workspace.js';
+import { URL } from 'node:url';
+import { setup } from '../workspace.js';
 
-const cli = fileURLToPath(new URL('../../dist/cli.js', import.meta.url));
 const pkg = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
-
-function setup(t, workspace) {
-  const home = temporaryDirectory(t);
-  function run(args, expected = 0) {
-    const { status, stdout, stderr } = spawnSync(execPath, [cli, ...args], {
-      cwd: home,
-      encoding: 'utf8',
-      env: { ...env, HOME: home, USERPROFILE: home, LXBRAIN_HOME: workspace },
-    });
-    assert.equal(status, expected, stderr);
-    if (expected === 0) {
-      assert.equal(stderr, '');
-      return stdout;
-    }
-    assert.equal(stdout, '');
-    assert.match(stderr, /^lxbrain: /);
-    return stderr;
-  }
-  return { home, run };
-}
 
 test('help and version never initialize a workspace', (t) => {
   const { home, run } = setup(t);
