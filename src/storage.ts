@@ -9,10 +9,34 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 
+export function pathExists(path: string): boolean {
+  // A dangling link is a boundary too. Never search past it for another project.
+  return lstatSync(path, { throwIfNoEntry: false }) !== undefined;
+}
+
+export function sameDirectory(left: string, right: string): boolean {
+  if (left === right) return true;
+  // Distinct spellings or a linked parent can still name the same workspace.
+  const a = lstatSync(left, { throwIfNoEntry: false });
+  if (!a?.isDirectory()) return false;
+  const b = lstatSync(right, { throwIfNoEntry: false });
+  return b !== undefined && a.dev === b.dev && a.ino === b.ino;
+}
+
 function checkDirectory(directory: string): void {
   const stat = lstatSync(directory, { throwIfNoEntry: false });
   if (stat && !stat.isDirectory()) {
     throw new Error(`Expected a directory, not a file or symbolic link: ${directory}`);
+  }
+}
+
+export function requireFiles(directory: string, names: string[]): void {
+  checkDirectory(directory);
+  const invalid = names
+    .map((name) => join(directory, name))
+    .filter((path) => !lstatSync(path, { throwIfNoEntry: false })?.isFile());
+  if (invalid.length) {
+    throw new Error(`Incomplete workspace. Missing or invalid files: ${invalid.join(', ')}`);
   }
 }
 

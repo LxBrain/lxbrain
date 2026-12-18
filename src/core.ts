@@ -21,9 +21,13 @@ export function readMemory(directory: string): string {
   return readText(directory, 'memory.md');
 }
 
+export function entryText(text: string, label: string, indent = '  '): string {
+  if (!text.trim()) throw new Error(`${label} cannot be empty.`);
+  return text.trim().replace(/\r\n?|\n/g, `\n${indent}`);
+}
+
 export function addMemory(directory: string, text: string, now = new Date()): void {
-  if (!text.trim()) throw new Error('A memory entry cannot be empty.');
-  const entry = text.trim().replace(/\r\n?|\n/g, '\n  ');
+  const entry = entryText(text, 'A memory entry');
   // Start on a new line even if a manual edit removed the final newline.
   appendText(directory, 'memory.md', `\n- ${now.toISOString()} — ${entry}\n`);
 }

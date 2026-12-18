@@ -30,6 +30,7 @@ try {
     'README.md',
     'dist/cli.js',
     'dist/core.js',
+    'dist/project.js',
     'dist/storage.js',
     'dist/templates.js',
     'package.json',
@@ -53,6 +54,13 @@ try {
   cli('memory', 'add', 'offline-test');
   assert.match(cli('init'), /No files changed/);
   assert.match(cli('memory', 'show'), /offline-test/);
+  assert.match(cli('project', 'init'), /Initialized/);
+  cli('decision', 'add', 'Markdown', '--why', 'offline-reading');
+  cli('task', 'add', 'test-export');
+  const project = cli('project', 'show');
+  assert.match(project, /Markdown[\s\S]*offline-reading[\s\S]*test-export/);
+  assert.doesNotMatch(project, /offline-test/);
+  assert.match(cli('project', 'show', '--with-global'), /offline-test/);
   stdout.write(
     `Verified ${archive.id}: ${archive.files.length} files, offline installation and CLI passed.\n`,
   );

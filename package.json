@@ -1,7 +1,7 @@
 {
   "name": "lxbrain",
-  "version": "0.1.0",
-  "description": "A local-first CLI for keeping an AI agent profile and persistent memory in plain Markdown.",
+  "version": "0.2.0",
+  "description": "Local Markdown memory for AI agents. Keep personal notes, project decisions and next actions across sessions.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -25,6 +25,7 @@
   "files": [
     "dist/cli.js",
     "dist/core.js",
+    "dist/project.js",
     "dist/storage.js",
     "dist/templates.js"
   ],

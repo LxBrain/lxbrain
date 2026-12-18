@@ -22,3 +22,16 @@ export const templates = {
 ## Journal
 `,
 } as const;
+
+export const projectTemplates = {
+  'context.md': `# Project context
+
+## Goal
+
+## Current state
+
+## Constraints
+`,
+  'decisions.md': '# Decisions\n',
+  'tasks.md': '# Next actions\n',
+} as const;
