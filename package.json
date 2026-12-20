@@ -1,6 +1,6 @@
 {
   "name": "lxbrain",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Local Markdown memory for AI agents. Keep personal notes, project decisions and next actions across sessions.",
   "license": "MIT",
   "repository": {
@@ -23,7 +23,9 @@
     "lxbrain": "dist/cli.js"
   },
   "files": [
+    "dist/agents.js",
     "dist/cli.js",
+    "dist/context.js",
     "dist/core.js",
     "dist/project.js",
     "dist/storage.js",
@@ -41,6 +43,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "npm run build && node --test",
+    "test:codex": "npm run build && node scripts/check-codex.js",
     "test:package": "node scripts/check-package.js",
     "check": "npm run lint && npm run format:check && npm test && npm run test:package",
     "prepack": "npm run build"

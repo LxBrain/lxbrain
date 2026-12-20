@@ -28,7 +28,9 @@ try {
   assert.deepEqual(archive.files.map(({ path }) => path).sort(), [
     'LICENSE',
     'README.md',
+    'dist/agents.js',
     'dist/cli.js',
+    'dist/context.js',
     'dist/core.js',
     'dist/project.js',
     'dist/storage.js',
@@ -61,6 +63,18 @@ try {
   assert.match(project, /Markdown[\s\S]*offline-reading[\s\S]*test-export/);
   assert.doesNotMatch(project, /offline-test/);
   assert.match(cli('project', 'show', '--with-global'), /offline-test/);
+  const handoff = cli('context', 'show');
+  assert.match(handoff, /decisions\.md[\s\S]*offline-reading[\s\S]*tasks\.md[\s\S]*test-export/);
+  assert.doesNotMatch(handoff, /offline-test/);
+  for (const [agent, name] of [
+    ['codex', 'AGENTS.md'],
+    ['claude', 'CLAUDE.md'],
+  ]) {
+    const preview = cli('agent', 'init', agent, '--dry-run');
+    assert.match(cli('agent', 'init', agent), /Initialized/);
+    assert.equal(readFileSync(join(temp, name), 'utf8'), preview);
+    assert.doesNotMatch(preview, /offline-test|offline-reading|test-export/);
+  }
   stdout.write(
     `Verified ${archive.id}: ${archive.files.length} files, offline installation and CLI passed.\n`,
   );

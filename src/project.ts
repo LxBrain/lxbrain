@@ -68,15 +68,27 @@ export function readProjectFile(directory: string, kind: 'task' | 'decision'): s
   return readText(directory, kind === 'task' ? 'tasks.md' : 'decisions.md');
 }
 
-export function readProject(directory: string, globalDirectory?: string): string {
-  const sections = Object.keys(projectTemplates).map(
-    (name) => `--- Project / ${name} ---\n${readText(directory, name)}`,
-  );
+export interface MemorySource {
+  label: string;
+  content: string;
+}
+
+export function readSources(directory: string, globalDirectory?: string): MemorySource[] {
+  const sources = Object.keys(projectTemplates).map((name) => ({
+    label: `Project / ${name}`,
+    content: readText(directory, name),
+  }));
   if (globalDirectory !== undefined) {
-    sections.push(
-      `--- Global / profile.md ---\n${readProfile(globalDirectory)}`,
-      `--- Global / memory.md ---\n${readMemory(globalDirectory)}`,
+    sources.push(
+      { label: 'Global / profile.md', content: readProfile(globalDirectory) },
+      { label: 'Global / memory.md', content: readMemory(globalDirectory) },
     );
   }
-  return sections.join('\n');
+  return sources;
+}
+
+export function readProject(directory: string, globalDirectory?: string): string {
+  return readSources(directory, globalDirectory)
+    .map(({ label, content }) => `--- ${label} ---\n${content}`)
+    .join('\n');
 }

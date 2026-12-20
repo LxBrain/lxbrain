@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 import { createRequire } from 'node:module';
 import { parseArgs } from 'node:util';
+import { initializeAgent, instructions } from './agents.js';
+import { readContext } from './context.js';
 import { addMemory, initialize, readMemory, readProfile, resolveDirectory } from './core.js';
 import {
   addDecision,
@@ -30,8 +32,15 @@ Project workspace (nearest .lxbrain, stopping at a Git root):
   task add <text>     Append an unchecked next action
   task show           Print tasks.md
 
+Session handoff:
+  context show        Print a Markdown handoff with source labels
+  agent init codex    Create AGENTS.md at the project root
+  agent init claude   Create CLAUDE.md at the project root
+
 Options:
   --dir <path>        Use this exact workspace directory for the command
+  --with-global       Include personal files in project show or context show
+  --dry-run           Preview agent instructions without writing a file
   -h, --help          Show this help
   -v, --version       Show the installed version
 `;
@@ -42,6 +51,12 @@ function initializationMessage(directory: string, created: boolean): string {
     : `Already initialized: ${directory}. No files changed.\n`;
 }
 
+function projectLocation(option: string | undefined, initializing = false) {
+  const globalDirectory = resolveDirectory(undefined, process.env.LXBRAIN_HOME);
+  const directory = resolveProjectDirectory(process.cwd(), globalDirectory, option, initializing);
+  return { directory, globalDirectory };
+}
+
 function run(args: string[]): string {
   const { values, positionals } = parseArgs({
     args,
@@ -50,6 +65,7 @@ function run(args: string[]): string {
       dir: { type: 'string', multiple: true },
       why: { type: 'string', multiple: true },
       'with-global': { type: 'boolean' },
+      'dry-run': { type: 'boolean' },
       help: { type: 'boolean', short: 'h' },
       version: { type: 'boolean', short: 'v' },
     },
@@ -67,25 +83,43 @@ function run(args: string[]): string {
   const add = action === 'add' && positionals.length === 3 && entry !== undefined;
   const withGlobal = values['with-global'];
   const why = values.why?.[0];
-  if (withGlobal && !(command === 'project' && show)) {
-    throw new Error('Use --with-global only with "project show".');
+  if (withGlobal && (!show || (command !== 'project' && command !== 'context'))) {
+    throw new Error('Use --with-global only with "project show" or "context show".');
+  }
+  if (values['dry-run'] && command !== 'agent') {
+    throw new Error('Use --dry-run only with "agent init".');
   }
   if (why !== undefined && !(command === 'decision' && add)) {
     throw new Error('Use --why only with "decision add".');
   }
 
-  if (command === 'project' || command === 'task' || command === 'decision') {
-    const init = command === 'project' && action === 'init' && positionals.length === 2;
-    const valid = command === 'project' ? init || show : add || show;
-    if (!valid) {
+  if (command === 'agent') {
+    if (
+      action !== 'init' ||
+      positionals.length !== 3 ||
+      (entry !== 'codex' && entry !== 'claude')
+    ) {
+      throw new Error('Usage: lxbrain agent init <codex|claude> [--dry-run]');
+    }
+    const { directory } = projectLocation(option);
+    if (values['dry-run']) return instructions;
+    const { path, created } = initializeAgent(directory, entry);
+    return initializationMessage(path, created);
+  }
+  if (show && (command === 'project' || command === 'context')) {
+    const { directory, globalDirectory } = projectLocation(option);
+    const render = command === 'context' ? readContext : readProject;
+    return render(directory, withGlobal ? globalDirectory : undefined);
+  }
+  if (command === 'project' && action === 'init' && positionals.length === 2) {
+    const { directory } = projectLocation(option, true);
+    return initializationMessage(directory, initializeProject(directory));
+  }
+  if (command === 'task' || command === 'decision') {
+    if (!add && !show) {
       throw new Error('Invalid project arguments. Run "lxbrain --help" for usage.');
     }
-    const globalDirectory = resolveDirectory(undefined, process.env.LXBRAIN_HOME);
-    const directory = resolveProjectDirectory(process.cwd(), globalDirectory, option, init);
-    if (init) return initializationMessage(directory, initializeProject(directory));
-    if (command === 'project') {
-      return readProject(directory, withGlobal ? globalDirectory : undefined);
-    }
+    const { directory } = projectLocation(option);
     if (!add) return readProjectFile(directory, command);
     if (command === 'decision') {
       if (why === undefined) throw new Error('A decision requires --why <reason>.');

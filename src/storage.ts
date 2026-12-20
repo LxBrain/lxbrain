@@ -23,7 +23,7 @@ export function sameDirectory(left: string, right: string): boolean {
   return b !== undefined && a.dev === b.dev && a.ino === b.ino;
 }
 
-function checkDirectory(directory: string): void {
+export function checkDirectory(directory: string): void {
   const stat = lstatSync(directory, { throwIfNoEntry: false });
   if (stat && !stat.isDirectory()) {
     throw new Error(`Expected a directory, not a file or symbolic link: ${directory}`);
@@ -59,9 +59,13 @@ export function initializeFiles(directory: string, templates: Record<string, str
   mkdirSync(directory, { recursive: true, mode: 0o700 });
   for (const { path, content } of files) {
     // A competing initialization may have created the file after the initial check.
-    writeFileSync(path, content, { flag: 'wx', mode: 0o600 });
+    createText(path, content);
   }
   return true;
+}
+
+export function createText(path: string, content: string): void {
+  writeFileSync(path, content, { flag: 'wx', mode: 0o600 });
 }
 
 function openExisting(directory: string, name: string, flags: number): number {
