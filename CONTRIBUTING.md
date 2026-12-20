@@ -20,6 +20,8 @@ Use temporary directories for manual checks. Pass `--dir` on every command or te
 - `src/cli.ts` handles arguments, output and exit codes.
 - `src/core.ts` handles personal memory and shared entry formatting.
 - `src/project.ts` handles project discovery, decisions, tasks and the combined view.
+- `src/context.ts` renders the same sources as a Markdown handoff.
+- `src/agents.ts` generates project guides and checks for existing instructions.
 - `src/storage.ts` owns filesystem checks, exclusive creation and append-only writes.
 - `src/templates.ts` holds the generic Markdown templates.
 
@@ -34,8 +36,13 @@ Keep terminal behavior in the CLI and use Node.js built-ins where practical. Dis
 | `npm test`             | Build and run core and CLI tests using the Node.js test runner.                                            |
 | `npm run test:package` | Pack, check the exact file list, install offline in a temporary directory and invoke the installed binary. |
 | `npm run check`        | Run all checks including formatting and package verification.                                              |
+| `npm run test:codex`   | Optionally check instruction discovery with Git and a local Codex CLI supporting `debug prompt-input`.     |
 
-Add a regression test for bug fixes. Use temporary workspaces and exercise failure paths as well as successful commands. A CLI test proves what is on disk. Report any agent-based resumption experiment separately, with the agent used, the files supplied and the observed result.
+Add a regression test for bug fixes. Use temporary workspaces and exercise failure paths as well as successful commands. The optional Codex check uses an isolated home and a temporary Git repository. It inspects the rendered input without asking a model to respond. It runs separately from CI.
+
+### Manual session check
+
+Create two fictional projects with different decisions. Install the guide in each, then open a fresh Codex or Claude Code session in one of them. Ask for the decision, rationale and next action with source files. Check that the answer cites `decisions.md` and `tasks.md` and omits the second project's notes and personal data. Edit one note, start another session and repeat. Record the agent version, sources and observed answer separately from CLI test results.
 
 ## Pull requests
 

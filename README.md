@@ -13,7 +13,7 @@ npm install --global lxbrain
 lxbrain --version
 ```
 
-Project commands require **0.2.0 or later**. If npm still reports 0.1.0, use [the source checkout](#run-from-source) to try project memory.
+Project commands require **0.2.0 or later**. Session handoffs and agent guides require **0.3.0 or later**. If npm offers an earlier version, [run from source](#run-from-source).
 
 ## Quick start
 
@@ -28,17 +28,32 @@ lxbrain project show
 
 Edit `.lxbrain/context.md` to describe the project goal and current state. When you finish an action, change `[ ]` to `[x]` in `.lxbrain/tasks.md`.
 
-### Resume a session
+## Resume a session
 
-1. Open a new terminal anywhere inside the project and run `lxbrain project show`.
-2. Review the output. Share the relevant sections with your agent or give it access to the three project files.
-3. Ask the agent to read the notes.
+Run `lxbrain context show` from the project or a subdirectory. It prints a Markdown prompt followed by the full text of each project file in a separate fenced block. Review it before pasting it into a new session. The CLI reads the files again on every call, so manual edits appear immediately.
+
+Try this question with the example above.
 
 > What did we decide, why, and what should we do next? Cite the source files.
 
 For the example above, a useful answer would be “We chose Markdown to keep notes readable offline (`decisions.md`). Next, test an export (`tasks.md`).”
 
-LxBrain labels each section with its source. You choose what to share. The CLI does not configure agents or send them your notes.
+For raw file contents without the prompt, use `lxbrain project show`. To include personal files in a handoff, explicitly run `lxbrain context show --with-global`. Review the output for sensitive information before sharing it.
+
+### Codex and Claude Code
+
+You can give an agent a short guide that points it to the current notes. From an initialized project, preview and install the guide for the tool you use.
+
+| Tool                                                           | Preview                               | Create at the project root                      |
+| -------------------------------------------------------------- | ------------------------------------- | ----------------------------------------------- |
+| [Codex](https://developers.openai.com/codex/guides/agents-md/) | `lxbrain agent init codex --dry-run`  | `lxbrain agent init codex` creates `AGENTS.md`  |
+| [Claude Code](https://code.claude.com/docs/en/memory)          | `lxbrain agent init claude --dry-run` | `lxbrain agent init claude` creates `CLAUDE.md` |
+
+Start a fresh session at the project root and ask the question above. The guide asks the agent to run `lxbrain context show` or read the three local files when the CLI is unavailable. It includes no note contents, personal profile or absolute paths. LxBrain does not launch a model or transmit data. Your agent may send the notes it reads to its provider.
+
+**Existing instructions stay intact.** Repeating the command with an unchanged guide is safe. If the file contains your own rules, preview the guide and merge the relevant lines manually. LxBrain also checks for a local `AGENTS.override.md` before setting up Codex. For Claude Code, it checks for instructions in `.claude/` and for a custom `AGENTS.md` before creating `CLAUDE.md`. Review inherited instructions in parent directories as well.
+
+Guide creation needs a project workspace named `.lxbrain`. For a custom directory such as `./notes`, use `lxbrain context show --dir ./notes` and share the output yourself.
 
 ## Personal and project memory
 
@@ -68,7 +83,7 @@ Only `--with-global` adds your personal profile and memory to the project view. 
 - `project init` creates `.lxbrain/` in the current directory. Run it at the intended project root.
 - Other project commands search upward for the nearest `.lxbrain/`. They check the Git root and stop there, including worktrees with a `.git` file. Outside Git, discovery stops before your home directory or the filesystem root. An incomplete workspace blocks the search.
 - Personal commands use `LXBRAIN_HOME` or default to `~/.lxbrain`, even inside a project. Use an absolute path for `LXBRAIN_HOME` to keep it stable across directories.
-- `--dir <path>` selects the exact workspace folder for the command. It takes precedence over discovery or the personal default. Relative paths start at the current working directory. With `project show --with-global`, `--dir` selects the project and the personal location still comes from `LXBRAIN_HOME` or the default.
+- `--dir <path>` selects the exact workspace folder for the command. It takes precedence over discovery or the personal default. Relative paths start at the current working directory. With `project show --with-global` or `context show --with-global`, `--dir` selects the project and the personal location still comes from `LXBRAIN_HOME` or the default.
 
 For example, read a different project without changing directories.
 
@@ -84,21 +99,24 @@ Use `lxbrain memory show --dir ./.lxbrain` to read the earlier notes. Copy relev
 
 ## Commands
 
-| Command                                        | Effect                                                         |
-| ---------------------------------------------- | -------------------------------------------------------------- |
-| `lxbrain project init`                         | Create the three project templates.                            |
-| `lxbrain project show`                         | Print project context, decisions and tasks with source labels. |
-| `lxbrain project show --with-global`           | Include the personal profile and memory in the output.         |
-| `lxbrain decision add "choice" --why "reason"` | Append a timestamped decision and its required rationale.      |
-| `lxbrain decision show`                        | Print the decision log.                                        |
-| `lxbrain task add "text"`                      | Append an unchecked action.                                    |
-| `lxbrain task show`                            | Print the task file including completed actions.               |
-| `lxbrain init`                                 | Initialize the personal profile and memory.                    |
-| `lxbrain profile show`                         | Print the personal profile.                                    |
-| `lxbrain memory show`                          | Print the personal memory.                                     |
-| `lxbrain memory add "text"`                    | Append a personal note with a UTC timestamp.                   |
-| `lxbrain --help` or `-h`                       | Show commands and options.                                     |
-| `lxbrain --version` or `-v`                    | Print the installed version.                                   |
+| Command                                        | Effect                                                            |
+| ---------------------------------------------- | ----------------------------------------------------------------- |
+| `lxbrain project init`                         | Create the three project templates.                               |
+| `lxbrain project show`                         | Print project context, decisions and tasks with source labels.    |
+| `lxbrain project show --with-global`           | Include the personal profile and memory in the output.            |
+| `lxbrain decision add "choice" --why "reason"` | Append a timestamped decision and its required rationale.         |
+| `lxbrain decision show`                        | Print the decision log.                                           |
+| `lxbrain task add "text"`                      | Append an unchecked action.                                       |
+| `lxbrain task show`                            | Print the task file including completed actions.                  |
+| `lxbrain context show`                         | Build a Markdown handoff. Add `--with-global` for personal files. |
+| `lxbrain agent init codex`                     | Create `AGENTS.md`. Add `--dry-run` to print the guide instead.   |
+| `lxbrain agent init claude`                    | Create `CLAUDE.md`. Add `--dry-run` to print the guide instead.   |
+| `lxbrain init`                                 | Initialize the personal profile and memory.                       |
+| `lxbrain profile show`                         | Print the personal profile.                                       |
+| `lxbrain memory show`                          | Print the personal memory.                                        |
+| `lxbrain memory add "text"`                    | Append a personal note with a UTC timestamp.                      |
+| `lxbrain --help` or `-h`                       | Show commands and options.                                        |
+| `lxbrain --version` or `-v`                    | Print the installed version.                                      |
 
 Quote multi-word entries. Use `lxbrain memory add -- "- starts with a dash"` for text beginning with a hyphen. Errors go to standard error and return a nonzero exit code.
 
@@ -116,11 +134,12 @@ Use Node.js 24 for development. From a checkout of this repository, try the comp
 ```sh
 npm ci --ignore-scripts
 npm run build
-demo=$(mktemp -d)
+demo="$(mktemp -d)/.lxbrain"
 node dist/cli.js project init --dir "$demo"
 node dist/cli.js decision add "Use Markdown" --why "Read notes offline" --dir "$demo"
 node dist/cli.js task add "Test an export" --dir "$demo"
-node dist/cli.js project show --dir "$demo"
+node dist/cli.js context show --dir "$demo"
+node dist/cli.js agent init codex --dry-run --dir "$demo"
 ```
 
 ## Contributing

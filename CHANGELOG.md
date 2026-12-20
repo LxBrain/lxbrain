@@ -2,6 +2,15 @@
 
 LxBrain follows [Semantic Versioning](https://semver.org/).
 
+## 0.3.0 — Unreleased
+
+### Added
+
+- `context show` builds a Markdown handoff with source labels and full project notes. Personal files require `--with-global`.
+- `agent init codex` and `agent init claude` create project guides that refer to live notes. Use `--dry-run` to preview them.
+- Checks for conflicting instructions, symbolic links and global agent configuration directories.
+- An optional Codex CLI check for guide discovery in a temporary Git repository.
+
 ## 0.2.0 — 2026-12-20
 
 ### Added
