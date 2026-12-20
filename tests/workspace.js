@@ -19,7 +19,14 @@ export function setup(t, workspace) {
     const { status, stdout, stderr } = spawnSync(execPath, [cli, ...args], {
       cwd,
       encoding: 'utf8',
-      env: { ...env, HOME: home, USERPROFILE: home, LXBRAIN_HOME: workspace },
+      env: {
+        ...env,
+        HOME: home,
+        USERPROFILE: home,
+        LXBRAIN_HOME: workspace,
+        CODEX_HOME: join(home, 'codex-config'),
+        CLAUDE_CONFIG_DIR: join(home, 'claude-config'),
+      },
     });
     assert.equal(status, expected, stderr || stdout);
     if (expected === 0) {
