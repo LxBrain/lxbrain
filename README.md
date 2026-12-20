@@ -13,7 +13,7 @@ npm install --global lxbrain
 lxbrain --version
 ```
 
-Project commands require **0.2.0 or later**. Session handoffs and agent guides require **0.3.0 or later**. If npm offers an earlier version, [run from source](#run-from-source).
+Project commands require **0.2.0 or later**. Session handoffs and agent guides require **0.3.0 or later**.
 
 ## Quick start
 
@@ -50,6 +50,8 @@ You can give an agent a short guide that points it to the current notes. From an
 | [Claude Code](https://code.claude.com/docs/en/memory)          | `lxbrain agent init claude --dry-run` | `lxbrain agent init claude` creates `CLAUDE.md` |
 
 Start a fresh session at the project root and ask the question above. The guide asks the agent to run `lxbrain context show` or read the three local files when the CLI is unavailable. It includes no note contents, personal profile or absolute paths. LxBrain does not launch a model or transmit data. Your agent may send the notes it reads to its provider.
+
+**Check the sources in the answer.** An agent can load the guide without reading the notes. If the answer is missing a decision or cites only the guide, run `lxbrain context show`, review the output and paste it into the session. This also works with assistants that cannot run commands. Record changes in the project notes before switching tools. LxBrain does not import chat history or update notes automatically.
 
 **Existing instructions stay intact.** Repeating the command with an unchanged guide is safe. If the file contains your own rules, preview the guide and merge the relevant lines manually. LxBrain also checks for a local `AGENTS.override.md` before setting up Codex. For Claude Code, it checks for instructions in `.claude/` and for a custom `AGENTS.md` before creating `CLAUDE.md`. Review inherited instructions in parent directories as well.
 

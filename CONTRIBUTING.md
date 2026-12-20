@@ -44,6 +44,8 @@ Add a regression test for bug fixes. Use temporary workspaces and exercise failu
 
 Create two fictional projects with different decisions. Install the guide in each, then open a fresh Codex or Claude Code session in one of them. Ask for the decision, rationale and next action with source files. Check that the answer cites `decisions.md` and `tasks.md` and omits the second project's notes and personal data. Edit one note, start another session and repeat. Record the agent version, sources and observed answer separately from CLI test results.
 
+For a comparison, use the same question in fresh directories with no notes, with the same facts written directly in the agent's instruction file, and with a generated guide and LxBrain notes. Ask about one deliberately missing fact. Score correct facts, unsupported claims and source citations separately. Note whether the agent actually read the notes, whether automatic memory was enabled and which model ran. A manually populated instruction file and automatic recall are separate controls.
+
 ## Pull requests
 
 1. Branch from `main` and keep changes focused.
