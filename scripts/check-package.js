@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { env, execPath, platform, stdout } from 'node:process';
@@ -157,6 +157,15 @@ try {
   assert.match(cli(...session, '--yes'), /earlier task/);
   assert.equal(JSON.parse(cli('resume', '--json')).decision.text, 'Use A6');
   assert.match(cli('task', 'show'), /Check labels/);
+  writeFileSync(join(temp, '.lxbrain', 'context.md'), '# Project\n\n## Goal\n\nPrint labels\n');
+  const check = JSON.parse(cli('session', 'check', '--json'));
+  assert.equal(check.ready, true);
+  assert.equal(check.fields.length, 4);
+  assert.doesNotMatch(JSON.stringify(check), /Print labels|Fits a pocket|offline-test/);
+  const brief = cli('session', 'handoff');
+  assert.ok(brief.includes(cli('resume')));
+  assert.match(brief, /Print labels \[context\.md:5\]/);
+  assert.doesNotMatch(brief, /offline-test|offline-reading|Check labels|example:1b/);
   stdout.write(
     `Verified ${archive.id}: ${archive.files.length} files, offline installation and CLI passed.\n`,
   );

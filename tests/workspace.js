@@ -30,7 +30,8 @@ export function setup(t, workspace, nodeArgs = []) {
       },
     });
     assert.equal(status, expected, stderr || stdout);
-    if (expected === 0) {
+    // An incomplete session check returns its diagnostic on stdout with exit code 2.
+    if (expected === 0 || expected === 2) {
       assert.equal(stderr, '');
       return stdout;
     }

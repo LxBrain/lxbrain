@@ -33,6 +33,7 @@ try {
   run(execPath, [cli, 'task', 'add', 'fictional-project-note']);
   run(execPath, [cli, 'agent', 'init', 'codex']);
   const prompt = JSON.stringify(JSON.parse(run('codex', ['debug', 'prompt-input'])));
+  assert.ok(prompt.includes('lxbrain resume'), 'Codex did not discover the cited resume step.');
   assert.ok(prompt.includes('lxbrain context show'), 'Codex did not discover the project guide.');
   assert.ok(
     !prompt.includes('fictional-project-note'),
@@ -45,6 +46,7 @@ try {
     );
     run('git', ['init', '-q'], directory);
     const rendered = run('codex', ['debug', 'prompt-input'], directory);
+    assert.equal(rendered.includes('lxbrain resume'), false);
     assert.equal(
       rendered.includes('lxbrain context show'),
       scenario === 'full' || scenario === 'updated',

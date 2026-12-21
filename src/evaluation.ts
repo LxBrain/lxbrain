@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { stdin } from 'node:process';
-import { guideFiles, initializeAgent, isAgent, type Agent } from './agents.js';
+import { guideFiles, legacyInstructions, isAgent, type Agent } from './agents.js';
 import {
   agentCases,
   benchmark,
@@ -105,7 +105,7 @@ function prepare(agent: Agent, scenario: AgentCase, asJSON: boolean): string {
     for (const { file, content } of projectNotes(scenario === 'updated')) {
       createText(join(notes, file), content);
     }
-    initializeAgent(notes, agent);
+    createText(join(directory, guideFiles[agent]), legacyInstructions);
   }
   if (asJSON) return json({ version: 1, benchmark, agent, scenario, directory, question });
   return `${benchmark}   ${agent} / ${scenario}

@@ -8,7 +8,7 @@ import { detectionReport } from './detection.js';
 import { evaluate } from './evaluation.js';
 import { onboard } from './onboarding.js';
 import { formatPreferences, readPreferences } from './preferences.js';
-import { resume } from './resume.js';
+import { checkSession, resume, sessionHandoff } from './resume.js';
 import { closeSession } from './session.js';
 import { addMemory, initialize, readMemory, readProfile, resolveDirectory } from './core.js';
 import {
@@ -47,6 +47,9 @@ Session handoff:
     --next <text>     Append a task after earlier open actions
     --yes             Save explicit entries without a prompt (preview with --dry-run)
   resume              Read goal, last decision, reason and next task with lines
+  session check       Check for missing or ambiguous facts without printing notes
+                      Exit 0 for complete, 2 for gaps, 1 for errors. Supports --json
+  session handoff     Print just the four cited facts and instructions for an agent
   context inspect     List selected files, UTF-8 bytes and omitted item counts
   context show        Print a handoff with source labels (Markdown by default)
     --only <sources>  Select context,decisions,tasks or personal profile,memory
@@ -156,6 +159,17 @@ async function run(args: string[]): Promise<string> {
   const add = action === 'add' && positionals.length === 3 && entry !== undefined;
   const withGlobal = values['with-global'];
   const why = values.why?.[0];
+  if (command === 'session' && (action === 'check' || action === 'handoff')) {
+    const allowed = action === 'check' ? ['dir', 'json'] : ['dir'];
+    if (positionals.length !== 2 || Object.keys(values).some((key) => !allowed.includes(key))) {
+      throw new Error('Usage: lxbrain session check [--json] | lxbrain session handoff');
+    }
+    const { directory } = projectLocation(option);
+    if (action === 'handoff') return sessionHandoff(directory);
+    const result = checkSession(directory, !!values.json);
+    if (!result.ready) process.exitCode = 2;
+    return result.output;
+  }
   if (command === 'session' && action === 'close') {
     const allowed = ['dir', 'decision', 'why', 'next', 'yes', 'dry-run', 'interactive'];
     if (positionals.length !== 2 || Object.keys(values).some((key) => !allowed.includes(key))) {
