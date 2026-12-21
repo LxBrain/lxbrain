@@ -2,7 +2,7 @@
 
 **Local Markdown memory for AI agents.** Save a decision, the reason behind it and the next step. Pick up work in a new session, even when you change tools.
 
-LxBrain keeps personal notes in your home directory and project notes alongside your code. The CLI works offline after installation, uses no runtime dependencies and leaves every file editable in a text editor. No API key, account or model provider is required.
+LxBrain keeps personal notes in your home directory and project notes alongside your code. Notes and exports work offline, need no account and remain editable in a text editor. The CLI has no runtime dependencies. Optional chat uses a local model server you run.
 
 ## Installation
 
@@ -13,7 +13,7 @@ npm install --global lxbrain
 lxbrain --version
 ```
 
-Project commands arrived in **0.2.0**, session handoffs in **0.3.0** and guided setup in **0.4.0**. Source selection, compact handoffs and JSON exports require **0.5.0 or later**. If your installed version is older, see [Run from source](#run-from-source).
+Project commands arrived in **0.2.0**, session handoffs in **0.3.0** and guided setup in **0.4.0**. Source selection, compact handoffs and JSON exports require **0.5.0 or later**. Local chat requires **0.6.0 or later**. If your installed version is older, see [Run from source](#run-from-source).
 
 ## Quick start
 
@@ -29,6 +29,8 @@ lxbrain project show
 ```
 
 Edit `.lxbrain/context.md` to describe the project goal and current state. When you finish an action, change `[ ]` to `[x]` in `.lxbrain/tasks.md`.
+
+With an existing local model, you can [ask a question about these notes](#chat-with-a-local-model). To share them manually, [prepare a handoff](#resume-a-session).
 
 ## Guided setup
 
@@ -113,7 +115,7 @@ You can give an agent a short guide that points it to the current notes. From an
 
 The `cursor`, `copilot` and `opencode` choices share the same `AGENTS.md` as `codex` and `generic`. Selecting several creates one file. Instruction discovery varies across tools and modes. Check [Cursor rules](https://cursor.com/docs/context/rules), [GitHub Copilot repository instructions](https://docs.github.com/en/copilot/how-tos/configure-custom-instructions/add-repository-instructions) or [OpenCode instructions](https://opencode.ai/docs/instructions/) for the client you use. For ChatGPT and other manual assistants, review and paste the output of `lxbrain context show`.
 
-Start a fresh session at the project root and ask the question above. The guide asks the agent to run `lxbrain context show` or read the three local files when the CLI is unavailable. It includes no note contents, personal profile or absolute paths. LxBrain never launches a model or sends it your notes. Your agent may send the notes it reads to its provider.
+Start a fresh session at the project root and ask the question above. The guide asks the agent to run `lxbrain context show` or read the three local files when the CLI is unavailable. It includes no note contents, personal profile or absolute paths. Generating a guide and printing a handoff never contact a model. Your agent may send the notes it reads to its provider.
 
 **Check the sources in the answer.** An agent can load the guide without reading the notes. If the answer is missing a decision or cites only the guide, run `lxbrain context show`, review the output and paste it into the session. This also works with assistants that cannot run commands. Record changes in the project notes before switching tools. LxBrain does not import chat history or update notes automatically.
 
@@ -132,7 +134,7 @@ Use `lxbrain agent detect --models` to query both local servers. During guided s
 | [Ollama](https://docs.ollama.com/api/tags)                | `GET http://127.0.0.1:11434/api/tags`     |
 | [LM Studio](https://lmstudio.ai/docs/developer/rest/list) | `GET http://127.0.0.1:1234/api/v1/models` |
 
-These requests carry no notes, prompts or credentials. LxBrain ignores redirects and limits each request to 1.5 seconds and 1 MiB. If a server is unavailable, enter a model ID manually or type `-` to decide later. Model lists can include entries that cannot follow instructions. A saved ID is a preference, and LxBrain does not download, load or test that model.
+These requests carry no notes, prompts or credentials. LxBrain ignores redirects and limits each listing request to 1.5 seconds and 1 MiB. If a server is unavailable, enter a model ID manually or type `-` to decide later. Saving an ID never downloads, loads or tests a model.
 
 To share project notes yourself, review `lxbrain context show` first. Then run one of these examples with your own model ID. Check the destination of your external CLI before sharing private notes.
 
@@ -140,6 +142,39 @@ To share project notes yourself, review `lxbrain context show` first. Then run o
 lxbrain context show | ollama run llama3.2:1b
 lxbrain context show | lms chat my-model -p "What should I do next?"
 ```
+
+## Chat with a local model
+
+Start Ollama or the LM Studio local server with an installed language model. From an initialized project, use `lxbrain agent detect --models` to find the model ID. Substitute your own ID in these examples.
+
+```sh
+lxbrain chat "Why did we choose Markdown?" --provider ollama --model llama3.2:1b --only decisions --dry-run
+lxbrain chat "Why did we choose Markdown?" --provider ollama --model llama3.2:1b --only decisions
+lxbrain chat "What should I do next?" --provider lmstudio --model my-model --only tasks --compact
+```
+
+**Review before sending.** With `--dry-run` and a question, LxBrain prints the destination URL and chat request body as JSON without contacting a server. Removing `--dry-run` sends the selected notes and question. A quoted question returns one answer. Interactive use also keeps the question out of shell history.
+
+Save your preferences with `lxbrain configure`. When one provider is configured, `lxbrain chat` selects it automatically. If you have both, specify `--provider ollama` or `--provider lmstudio`. The `--model` option overrides the saved ID for this session. Giving both options works without a personal workspace.
+
+### Continue a conversation
+
+Run `lxbrain chat --only decisions,tasks --compact` with a configured model. Ask one question per line. Use `lxbrain chat -i` to opt into reading multiple questions from a pipe. These commands work within a conversation.
+
+| Command    | Effect                                                                                   |
+| ---------- | ---------------------------------------------------------------------------------------- |
+| `/sources` | Display the exact note excerpts selected at startup, without calling the model.          |
+| `/clear`   | Remove earlier questions and replies from the next request while keeping the same notes. |
+| `/exit`    | End the conversation.                                                                    |
+
+LxBrain takes a snapshot of the selected files when chat starts. Restart chat to pick up edits. Each follow-up sends the notes and the conversation so far. LxBrain keeps this history in memory, never updates your files from a reply and never executes model output. Models can repeat text, invent facts or miscite files. Check answers against `/sources`.
+
+### What leaves the CLI
+
+- The default chat includes the three project notes. Use `--only` and `--compact` to reduce the selection. Personal files require `--with-global`. To share the project overview and profile without your journal, use `--with-global --only context,profile`. The configuration file stays out of the notes.
+- For [Ollama](https://docs.ollama.com/api/chat), LxBrain checks model metadata via `/api/show` before posting to `http://127.0.0.1:11434/api/chat`. It refuses cloud-tagged models and models reported as remote. [Ollama can route requests to cloud models](https://docs.ollama.com/cloud). For local-only use, you can [disable Ollama cloud features](https://docs.ollama.com/faq#how-do-i-disable-ollamas-cloud-features).
+- For [LM Studio](https://lmstudio.ai/docs/developer/openai-compat/chat-completions), LxBrain checks that the local server lists the requested language model before posting to `http://127.0.0.1:1234/v1/chat/completions`.
+- Use a trusted local server. It can log requests or forward data according to its own configuration. LxBrain sends no credentials, follows no redirects and never falls back to another provider. A chat request and its response are limited to 1 MiB each. Inference times out after two minutes.
 
 ## Personal and project memory
 
@@ -209,6 +244,9 @@ Use `lxbrain memory show --dir ./.lxbrain` to read the earlier notes. Copy relev
 | `lxbrain context show --only decisions,tasks`  | Read only the chosen sources.                                     |
 | `lxbrain context show --compact`               | Keep recent decisions and upcoming tasks.                         |
 | `lxbrain context show --json`                  | Export the selected sources as JSON.                              |
+| `lxbrain chat "question" --dry-run`            | Inspect the local chat request offline.                           |
+| `lxbrain chat "question"`                      | Send a single question with the selected notes.                   |
+| `lxbrain chat`                                 | Start an in-memory conversation with a local model.               |
 | `lxbrain agent init codex`                     | Create `AGENTS.md`. Add `--dry-run` to print the guide instead.   |
 | `lxbrain agent init claude`                    | Create `CLAUDE.md`. Add `--dry-run` to print the guide instead.   |
 | `lxbrain agent init gemini`                    | Create `GEMINI.md`. Use `--dry-run` to preview it.                |
@@ -245,6 +283,7 @@ node dist/cli.js decision add "Use Markdown" --why "Read notes offline" --dir "$
 node dist/cli.js task add "Test an export" --dir "$demo"
 node dist/cli.js context show --dir "$demo"
 node dist/cli.js context show --only decisions,tasks --compact --json --dir "$demo"
+node dist/cli.js chat "Why Markdown?" --provider ollama --model llama3.2:1b --dry-run --dir "$demo"
 node dist/cli.js agent init codex --dry-run --dir "$demo"
 ```
 

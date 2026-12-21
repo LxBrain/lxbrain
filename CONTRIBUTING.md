@@ -26,6 +26,8 @@ Use temporary directories for manual checks. Pass `--dir` on every command or te
 - `src/onboarding.ts` prompts for personal and project setup, previews changes and requests confirmation.
 - `src/preferences.ts` validates personal tool settings and handles updates to `config.json`.
 - `src/detection.ts` checks for executables and handles optional loopback model listings.
+- `src/local.ts` handles fixed loopback endpoints, transport limits and errors.
+- `src/chat.ts` selects the local model, checks metadata and manages questions and in-memory history.
 - `src/storage.ts` owns filesystem checks, exclusive creation and append-only writes.
 - `src/templates.ts` holds the generic Markdown templates.
 
@@ -47,6 +49,8 @@ Add a regression test for bug fixes. Use temporary workspaces and exercise failu
 Use `--interactive` with scripted answers to test guided setup. Verify cancellation, compatibility with existing Markdown and separation between personal settings and project exports. Keep network tests independent of real services by mocking the HTTP transport. Detection must never start a tool or send workspace data.
 
 For context changes, check the default Markdown against the previous release. Keep both formats on the same selection and filtering path. Test omission counts, multi-line entries, fenced examples, empty files and explicit access to personal sources. Keep machine-specific paths and tool preferences out of export metadata.
+
+For chat changes, test the exact outgoing requests against a mock transport. A preview must work offline. Test rejection of unknown or remote models before sharing notes, history reset and failure paths without leaking server error bodies. For a live check, create a fictional project, ask about one recorded decision, follow up about a task, then ask for a missing fact. Compare each answer to `/sources`. Record model quality separately from transport and isolation results.
 
 ### Manual session check
 

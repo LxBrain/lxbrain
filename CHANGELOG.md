@@ -2,6 +2,15 @@
 
 LxBrain follows [Semantic Versioning](https://semver.org/).
 
+## 0.6.0 — Unreleased
+
+### Added
+
+- `chat "question"` asks Ollama or LM Studio about the current project. Use saved preferences or specify `--provider` and `--model` for one session.
+- `chat` starts an in-memory conversation. Use `/sources` to inspect the selected notes, `/clear` to forget earlier turns and `/exit` to quit.
+- Chat shares the selection rules of `context show`, including `--only`, `--compact`, `--dir` and the explicit `--with-global` requirement for personal notes.
+- `chat "question" --dry-run` previews the URL and request body offline. The CLI checks the model before sending notes, limits requests to loopback services and rejects redirects.
+
 ## 0.5.0 — 2026-12-21
 
 ### Added
