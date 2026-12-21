@@ -51,6 +51,27 @@ function fixture(t) {
   return { evaluate, calls, root, home, run, prepare };
 }
 
+test('resume finds all four cited facts in the initial and updated fictional projects', (t) => {
+  const { prepare, run, calls } = fixture(t);
+  for (const [scenario, task, line] of [
+    ['full', 'Print 7 ivory samples', 6],
+    ['updated', 'Check batch NEFLE-82 with Nora', 7],
+  ]) {
+    const { directory } = prepare('codex', scenario);
+    const result = run(['resume'], 0, directory);
+    assert.equal(
+      result,
+      [
+        'Goal — Deliver 43 notebooks to Dune Hall [context.md:5]',
+        'Decision — Use ORME-27 in A6 [decisions.md:3]',
+        'Reason — Pockets are 11 cm wide [decisions.md:4]',
+        `Next — ${task} [tasks.md:${line}]\n`,
+      ].join('\n'),
+    );
+  }
+  assert.deepEqual(calls(), []);
+});
+
 test('evaluation previews are offline, isolated and use the exact five independent chat requests', (t) => {
   const { root, home, evaluate, calls, run } = fixture(t);
   const before = run(['project', 'show', '--with-global'], 0, root);
