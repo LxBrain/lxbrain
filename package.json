@@ -1,6 +1,6 @@
 {
   "name": "lxbrain",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Local Markdown memory for AI agents. Keep personal notes, project decisions and next actions across sessions.",
   "license": "MIT",
   "repository": {
@@ -36,6 +36,7 @@
     "dist/onboarding.js",
     "dist/preferences.js",
     "dist/project.js",
+    "dist/resume.js",
     "dist/storage.js",
     "dist/templates.js"
   ],

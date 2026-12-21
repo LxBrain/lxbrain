@@ -83,7 +83,7 @@ export interface MemorySource {
   content: string;
 }
 
-export function sourceLabel({ scope, file }: MemorySource): string {
+export function sourceLabel({ scope, file }: Pick<MemorySource, 'scope' | 'file'>): string {
   return (scope === 'project' ? 'Project' : 'Global') + ' / ' + file;
 }
 

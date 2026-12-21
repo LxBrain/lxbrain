@@ -46,6 +46,7 @@ try {
     'dist/onboarding.js',
     'dist/preferences.js',
     'dist/project.js',
+    'dist/resume.js',
     'dist/storage.js',
     'dist/templates.js',
     'package.json',
@@ -72,6 +73,18 @@ try {
   assert.match(cli('project', 'init'), /Initialized/);
   cli('decision', 'add', 'Markdown', '--why', 'offline-reading');
   cli('task', 'add', 'test-export');
+  const resume = JSON.parse(cli('resume', '--json'));
+  assert.equal(resume.goal, null);
+  assert.equal(resume.decision.text, 'Markdown');
+  assert.equal(resume.reason.text, 'offline-reading');
+  assert.equal(resume.next.text, 'test-export');
+  const selection = JSON.parse(cli('context', 'inspect', '--only', 'tasks', '--json'));
+  assert.equal(selection.sources.length, 1);
+  assert.equal(selection.sources[0].file, 'tasks.md');
+  assert.equal(
+    cli('context', 'show', '--only', 'tasks', '--max-bytes', String(selection.totalBytes)),
+    cli('context', 'show', '--only', 'tasks'),
+  );
   const project = cli('project', 'show');
   assert.match(project, /Markdown[\s\S]*offline-reading[\s\S]*test-export/);
   assert.doesNotMatch(project, /offline-test/);
@@ -124,6 +137,9 @@ try {
     assert.doesNotMatch(preview, /offline-test|offline-reading|test-export/);
   }
   assert.match(cli('agent', 'init', 'generic'), /No files changed/);
+  const guides = JSON.parse(cli('agent', 'status', '--json')).guides;
+  assert.equal(guides.length, 7);
+  assert.ok(guides.every((guide) => guide.status === 'installed'));
   stdout.write(
     `Verified ${archive.id}: ${archive.files.length} files, offline installation and CLI passed.\n`,
   );

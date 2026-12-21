@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 import { createRequire } from 'node:module';
 import { parseArgs } from 'node:util';
-import { initializeAgent, instructions, isAgent } from './agents.js';
+import { agentStatus, initializeAgent, instructions, isAgent } from './agents.js';
 import { chat } from './chat.js';
-import { readContext } from './context.js';
+import { inspectContext, readContext } from './context.js';
 import { detectionReport } from './detection.js';
 import { evaluate } from './evaluation.js';
 import { onboard } from './onboarding.js';
 import { formatPreferences, readPreferences } from './preferences.js';
+import { resume } from './resume.js';
 import { addMemory, initialize, readMemory, readProfile, resolveDirectory } from './core.js';
 import {
   addDecision,
@@ -40,12 +41,16 @@ Project workspace (nearest .lxbrain, stopping at a Git root):
   task show           Print tasks.md
 
 Session handoff:
+  resume              Read goal, last decision, reason and next task with lines
+  context inspect     List selected files, UTF-8 bytes and omitted item counts
   context show        Print a handoff with source labels (Markdown by default)
     --only <sources>  Select context,decisions,tasks or personal profile,memory
     --compact         Keep the last 3 decisions and first 3 open tasks
-    --json            Output JSON (also available as --format json)
+    --max-bytes <n>   Stop before export or chat if selected notes exceed n bytes
+    --json            Output JSON for resume, context or agent status
     --format <type>   Choose markdown or json
   agent detect        Find CLIs on PATH (add --models to query loopback services)
+  agent status [id]   Check local project guides without starting any agent
   agent init <agent>  Install a project guide without replacing custom rules
                       generic, codex, cursor, copilot, opencode → AGENTS.md
                       claude → CLAUDE.md, gemini → GEMINI.md
@@ -56,7 +61,7 @@ Local chat:
     --provider <id>   Select ollama or lmstudio
     --model <id>      Override the saved model for this session
     --dry-run         Preview a question and selected notes offline
-  Chat also accepts --only, --compact, --dir and --with-global.
+  Chat also accepts --only, --compact, --max-bytes, --dir and --with-global.
 
 Evaluation (fictional notes only, add --json for details):
   eval run --provider <id> --model <id>
@@ -69,7 +74,7 @@ Evaluation (fictional notes only, add --json for details):
 
 Options:
   --dir <path>        Use this exact workspace directory for the command
-  --with-global       Allow personal notes in project show, context show or chat
+  --with-global       Allow personal notes in project show, context or chat
   --dry-run           Preview agent instructions, local chat or evaluation
   -i, --interactive   Force guided setup or read chat turns from redirected input
   --no-interactive    Skip prompts on init or project init
@@ -93,6 +98,20 @@ function projectLocation(option: string | undefined, initializing = false) {
   return { directory, globalDirectory };
 }
 
+function byteLimit(values: string[] | undefined): number | undefined {
+  if (!values) return undefined;
+  const [raw] = values;
+  if (
+    values.length !== 1 ||
+    !raw ||
+    !/^[1-9]\d*$/.test(raw) ||
+    !Number.isSafeInteger(Number(raw))
+  ) {
+    throw new Error('Specify --max-bytes once with a positive whole number of bytes.');
+  }
+  return Number(raw);
+}
+
 async function run(args: string[]): Promise<string> {
   const { values, positionals } = parseArgs({
     args,
@@ -102,6 +121,7 @@ async function run(args: string[]): Promise<string> {
       why: { type: 'string', multiple: true },
       'with-global': { type: 'boolean' },
       only: { type: 'string', multiple: true },
+      'max-bytes': { type: 'string', multiple: true },
       format: { type: 'string', multiple: true },
       compact: { type: 'boolean' },
       json: { type: 'boolean' },
@@ -129,7 +149,8 @@ async function run(args: string[]): Promise<string> {
   const withGlobal = values['with-global'];
   const why = values.why?.[0];
   const chatting = command === 'chat' && positionals.length <= 2;
-  const context = command === 'context' && show;
+  const inspect = command === 'context' && action === 'inspect' && positionals.length === 2;
+  const context = (command === 'context' && show) || inspect;
   if ((values.provider?.length ?? 0) > 1 || (values.model?.length ?? 0) > 1) {
     throw new Error('Specify --provider and --model at most once.');
   }
@@ -147,13 +168,38 @@ async function run(args: string[]): Promise<string> {
       !!values.json,
     );
   }
+  if (command === 'resume' || (command === 'agent' && action === 'status')) {
+    if (Object.keys(values).some((key) => key !== 'dir' && key !== 'json')) {
+      throw new Error('Only --dir and --json are available for this command.');
+    }
+    if (command === 'resume') {
+      if (positionals.length !== 1) throw new Error('Usage: lxbrain resume [--json]');
+      return resume(projectLocation(option).directory, !!values.json);
+    }
+    if (positionals.length > 3 || (entry !== undefined && !isAgent(entry))) {
+      throw new Error(
+        'Usage: lxbrain agent status [generic|codex|claude|cursor|copilot|opencode|gemini] [--json]',
+      );
+    }
+    return agentStatus(projectLocation(option).directory, entry, !!values.json);
+  }
+  if (values['max-bytes'] && !chatting && !(context && show)) {
+    throw new Error('Use --max-bytes only with "context show" or "chat".');
+  }
+  const selection = {
+    compact: !!values.compact,
+    only: values.only?.[0],
+    maxBytes: byteLimit(values['max-bytes']),
+  };
   if ((values.provider || values.model) && !chatting)
     throw new Error('Use --provider and --model only with "chat" or "eval run".');
   if ((values.only || values.compact) && !context && !chatting) {
-    throw new Error('Use --only and --compact only with "context show" or "chat".');
+    throw new Error(
+      'Use --only and --compact only with "context show", "context inspect" or "chat".',
+    );
   }
-  if ((values.format || values.json) && !context)
-    throw new Error('Use --format with "context show" or --json with "context show" or "eval".');
+  if ((values.format && !(context && show)) || (values.json && !context))
+    throw new Error('Unsupported output format. Run "lxbrain --help" for options.');
   if (values.only && values.only.length > 1)
     throw new Error('Specify --only once with a comma-separated list.');
   if (values.format && (values.format.length > 1 || values.json)) {
@@ -163,7 +209,9 @@ async function run(args: string[]): Promise<string> {
   if (format !== 'markdown' && format !== 'json')
     throw new Error('Choose --format markdown or --format json.');
   if (withGlobal && !(chatting || context || (show && command === 'project'))) {
-    throw new Error('Use --with-global only with "project show", "context show" or "chat".');
+    throw new Error(
+      'Use --with-global only with "project show", "context show", "context inspect" or "chat".',
+    );
   }
   if (values['dry-run'] && !chatting && !(command === 'agent' && action === 'init')) {
     throw new Error('Use --dry-run only with "agent init", "chat" or "eval run".');
@@ -194,8 +242,7 @@ async function run(args: string[]): Promise<string> {
     return chat(directory, globalDirectory, action, {
       provider: values.provider?.[0],
       model: values.model?.[0],
-      compact: !!values.compact,
-      only: values.only?.[0],
+      ...selection,
       withGlobal: !!withGlobal,
       dryRun: !!values['dry-run'],
     });
@@ -227,15 +274,12 @@ async function run(args: string[]): Promise<string> {
     const { path, created } = initializeAgent(directory, entry);
     return initializationMessage(path, created);
   }
-  if (show && (command === 'project' || command === 'context')) {
+  if ((show && command === 'project') || context) {
     const { directory, globalDirectory } = projectLocation(option);
     const personal = withGlobal ? globalDirectory : undefined;
     if (command === 'project') return readProject(directory, personal);
-    return readContext(directory, personal, {
-      format,
-      compact: !!values.compact,
-      only: values.only?.[0],
-    });
+    if (inspect) return inspectContext(directory, personal, selection, !!values.json);
+    return readContext(directory, personal, { format, ...selection });
   }
   if (command === 'task' || command === 'decision') {
     if (!add && !show) {

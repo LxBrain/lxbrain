@@ -30,6 +30,7 @@ function renderSource(source: Excerpt): string {
 export interface Selection {
   compact?: boolean;
   only?: string | undefined;
+  maxBytes?: number | undefined;
 }
 
 export function selectedNotes(
@@ -37,9 +38,48 @@ export function selectedNotes(
   globalDirectory: string | undefined,
   options: Selection,
 ): Excerpt[] {
-  return readSources(directory, globalDirectory, options.only).map((source) =>
+  const sources = readSources(directory, globalDirectory, options.only).map((source) =>
     options.compact ? compactSource(source) : { ...source, omittedItems: 0 },
   );
+  if (options.maxBytes !== undefined) {
+    const bytes = noteBytes(sources);
+    if (bytes > options.maxBytes) {
+      throw new Error(
+        `Selected notes use ${bytes} bytes, above the ${options.maxBytes} byte limit. Try --only or --compact.`,
+      );
+    }
+  }
+  return sources;
+}
+
+function noteBytes(sources: Excerpt[]): number {
+  return sources.reduce((sum, source) => sum + Buffer.byteLength(source.content), 0);
+}
+
+export function inspectContext(
+  directory: string,
+  globalDirectory: string | undefined,
+  options: Selection,
+  json: boolean,
+): string {
+  const notes = selectedNotes(directory, globalDirectory, options);
+  const sources = notes.map(({ scope, file, content, omittedItems }) => ({
+    scope,
+    file,
+    bytes: Buffer.byteLength(content),
+    omittedItems,
+  }));
+  const totalBytes = noteBytes(notes);
+  if (json) {
+    return (
+      JSON.stringify({ version: 1, compact: !!options.compact, totalBytes, sources }, null, 2) +
+      '\n'
+    );
+  }
+  const rows = sources.map(
+    (source) => `${sourceLabel(source)}   ${source.bytes} bytes   ${source.omittedItems} omitted`,
+  );
+  return [...rows, `Selected notes   ${totalBytes} UTF-8 bytes`].join('\n') + '\n';
 }
 
 export function readContext(
