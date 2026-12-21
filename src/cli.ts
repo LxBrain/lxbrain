@@ -1,8 +1,11 @@
 #!/usr/bin/env node
 import { createRequire } from 'node:module';
 import { parseArgs } from 'node:util';
-import { initializeAgent, instructions } from './agents.js';
+import { initializeAgent, instructions, isAgent } from './agents.js';
 import { readContext } from './context.js';
+import { detectionReport } from './detection.js';
+import { onboard } from './onboarding.js';
+import { formatPreferences, readPreferences } from './preferences.js';
 import { addMemory, initialize, readMemory, readProfile, resolveDirectory } from './core.js';
 import {
   addDecision,
@@ -18,13 +21,15 @@ const help = `LxBrain — local Markdown memory for AI agents
 Usage: lxbrain [--dir <path>] <command>
 
 Personal workspace (LXBRAIN_HOME or ~/.lxbrain):
-  init                Create profile.md and memory.md without overwriting data
+  init                Set up personal memory and optional agent preferences
+  configure           Review or change agent and local model preferences
+  config show         Show saved preferences as JSON
   profile show        Print the profile
   memory show         Print the memory
   memory add <text>   Append one timestamped entry (quote multi-word text)
 
 Project workspace (nearest .lxbrain, stopping at a Git root):
-  project init        Create context.md, decisions.md and tasks.md here in .lxbrain
+  project init        Create project notes and optionally install agent guides
   project show        Print project files (add --with-global for personal files)
   decision add <text> --why <reason>
                       Record a decision and its rationale
@@ -34,15 +39,23 @@ Project workspace (nearest .lxbrain, stopping at a Git root):
 
 Session handoff:
   context show        Print a Markdown handoff with source labels
-  agent init codex    Create AGENTS.md at the project root
-  agent init claude   Create CLAUDE.md at the project root
+  agent detect        Find CLIs on PATH (add --models to query loopback services)
+  agent init <agent>  Install a project guide without replacing custom rules
+                      generic, codex, cursor, copilot, opencode → AGENTS.md
+                      claude → CLAUDE.md, gemini → GEMINI.md
 
 Options:
   --dir <path>        Use this exact workspace directory for the command
   --with-global       Include personal files in project show or context show
   --dry-run           Preview agent instructions without writing a file
+  -i, --interactive   Guide setup on existing workspaces or redirected input
+  --no-interactive    Skip prompts on init or project init
+  --models            List model IDs from local Ollama and LM Studio servers
   -h, --help          Show this help
   -v, --version       Show the installed version
+
+New workspaces use guided setup in a terminal outside CI.
+Saving requires confirmation. Scripts create only the Markdown templates.
 `;
 
 function initializationMessage(directory: string, created: boolean): string {
@@ -57,7 +70,7 @@ function projectLocation(option: string | undefined, initializing = false) {
   return { directory, globalDirectory };
 }
 
-function run(args: string[]): string {
+async function run(args: string[]): Promise<string> {
   const { values, positionals } = parseArgs({
     args,
     allowPositionals: true,
@@ -66,6 +79,9 @@ function run(args: string[]): string {
       why: { type: 'string', multiple: true },
       'with-global': { type: 'boolean' },
       'dry-run': { type: 'boolean' },
+      interactive: { type: 'boolean', short: 'i' },
+      'no-interactive': { type: 'boolean' },
+      models: { type: 'boolean' },
       help: { type: 'boolean', short: 'h' },
       version: { type: 'boolean', short: 'v' },
     },
@@ -86,20 +102,40 @@ function run(args: string[]): string {
   if (withGlobal && (!show || (command !== 'project' && command !== 'context'))) {
     throw new Error('Use --with-global only with "project show" or "context show".');
   }
-  if (values['dry-run'] && command !== 'agent') {
+  if (values['dry-run'] && !(command === 'agent' && action === 'init')) {
     throw new Error('Use --dry-run only with "agent init".');
   }
   if (why !== undefined && !(command === 'decision' && add)) {
     throw new Error('Use --why only with "decision add".');
   }
 
+  const personalInit = command === 'init' && positionals.length === 1;
+  const projectInit = command === 'project' && action === 'init' && positionals.length === 2;
+  const detect = command === 'agent' && action === 'detect' && positionals.length === 2;
+  if (values.models && !detect) throw new Error('Use --models only with "agent detect".');
+  if (values.interactive && values['no-interactive'])
+    throw new Error('Choose one interactive mode.');
+  if ((values.interactive || values['no-interactive']) && !personalInit && !projectInit) {
+    throw new Error('Interactive options require "init" or "project init".');
+  }
+  if (detect) {
+    if (option !== undefined) throw new Error('"agent detect" does not use a workspace.');
+    return detectionReport(!!values.models);
+  }
+  const guided =
+    values.interactive ||
+    (!values['no-interactive'] && !process.env.CI && process.stdin.isTTY && process.stdout.isTTY);
+  if (projectInit) {
+    const { directory, globalDirectory } = projectLocation(option, true);
+    if (guided) return onboard(directory, globalDirectory, 'project', !!values.interactive);
+    return initializationMessage(directory, initializeProject(directory));
+  }
+
   if (command === 'agent') {
-    if (
-      action !== 'init' ||
-      positionals.length !== 3 ||
-      (entry !== 'codex' && entry !== 'claude')
-    ) {
-      throw new Error('Usage: lxbrain agent init <codex|claude> [--dry-run]');
+    if (action !== 'init' || positionals.length !== 3 || entry === undefined || !isAgent(entry)) {
+      throw new Error(
+        'Usage: lxbrain agent init <generic|codex|claude|cursor|copilot|opencode|gemini> [--dry-run]',
+      );
     }
     const { directory } = projectLocation(option);
     if (values['dry-run']) return instructions;
@@ -110,10 +146,6 @@ function run(args: string[]): string {
     const { directory, globalDirectory } = projectLocation(option);
     const render = command === 'context' ? readContext : readProject;
     return render(directory, withGlobal ? globalDirectory : undefined);
-  }
-  if (command === 'project' && action === 'init' && positionals.length === 2) {
-    const { directory } = projectLocation(option, true);
-    return initializationMessage(directory, initializeProject(directory));
   }
   if (command === 'task' || command === 'decision') {
     if (!add && !show) {
@@ -131,8 +163,17 @@ function run(args: string[]): string {
   }
 
   const directory = resolveDirectory(option, process.env.LXBRAIN_HOME);
-  if (command === 'init' && positionals.length === 1) {
+  if (personalInit) {
+    if (guided) return onboard(directory, directory, 'personal', !!values.interactive);
     return initializationMessage(directory, initialize(directory));
+  }
+  if (command === 'configure' && positionals.length === 1)
+    return onboard(directory, directory, 'configure', true);
+  if (command === 'config' && show) {
+    const settings = readPreferences(directory);
+    if (!settings)
+      throw new Error('No preferences yet. Use "lxbrain init --interactive" to set them up.');
+    return formatPreferences(settings.value);
   }
   if (show) {
     if (command === 'profile') return readProfile(directory);
@@ -146,7 +187,7 @@ function run(args: string[]): string {
 }
 
 try {
-  process.stdout.write(run(process.argv.slice(2)));
+  process.stdout.write(await run(process.argv.slice(2)));
 } catch (error) {
   const message = error instanceof Error ? error.message : 'Unexpected error';
   process.stderr.write(`lxbrain: ${message}\n`);

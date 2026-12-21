@@ -40,11 +40,11 @@ export function requireFiles(directory: string, names: string[]): void {
   }
 }
 
-export function initializeFiles(directory: string, templates: Record<string, string>): boolean {
+export function needsInitialization(directory: string, templates: Record<string, string>): boolean {
   checkDirectory(directory);
-  const files = Object.entries(templates).map(([name, content]) => {
+  const files = Object.keys(templates).map((name) => {
     const path = join(directory, name);
-    return { path, content, stat: lstatSync(path, { throwIfNoEntry: false }) };
+    return { path, stat: lstatSync(path, { throwIfNoEntry: false }) };
   });
 
   if (files.every(({ stat }) => stat?.isFile())) return false;
@@ -56,10 +56,15 @@ export function initializeFiles(directory: string, templates: Record<string, str
     );
   }
 
+  return true;
+}
+
+export function initializeFiles(directory: string, templates: Record<string, string>): boolean {
+  if (!needsInitialization(directory, templates)) return false;
   mkdirSync(directory, { recursive: true, mode: 0o700 });
-  for (const { path, content } of files) {
+  for (const [name, content] of Object.entries(templates)) {
     // A competing initialization may have created the file after the initial check.
-    createText(path, content);
+    createText(join(directory, name), content);
   }
   return true;
 }

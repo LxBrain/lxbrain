@@ -1,16 +1,36 @@
-export const templates = {
-  'profile.md': `# User Profile
+function field(text?: string): string {
+  return text ? '\n\n' + text : '';
+}
 
-## Identity
+export function profileTemplate({
+  name,
+  language,
+  role,
+  goals,
+  style,
+}: {
+  name?: string;
+  language?: string;
+  role?: string;
+  goals?: string;
+  style?: string;
+} = {}): string {
+  return `# User Profile
 
-## Preferences
+## Identity${field([name, role].filter(Boolean).join('\n'))}
 
-## Communication Style
+## Preferences${field(language && 'Preferred language — ' + language)}
+
+## Communication Style${field(style)}
 
 ## Technical Background
 
-## Working Principles
-`,
+## Working Principles${goals ? '\n\n## Goals' + field(goals) : ''}
+`;
+}
+
+export const templates = {
+  'profile.md': profileTemplate(),
   'memory.md': `# Memory
 
 ## Decisions
@@ -23,15 +43,19 @@ export const templates = {
 `,
 } as const;
 
-export const projectTemplates = {
-  'context.md': `# Project context
+export function projectContext(goal?: string): string {
+  return `# Project context
 
-## Goal
+## Goal${field(goal)}
 
 ## Current state
 
 ## Constraints
-`,
+`;
+}
+
+export const projectTemplates = {
+  'context.md': projectContext(),
   'decisions.md': '# Decisions\n',
   'tasks.md': '# Next actions\n',
 } as const;

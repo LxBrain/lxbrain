@@ -13,13 +13,18 @@ function npm(cwd, args) {
   return execFileSync(execPath, [env.npm_execpath, ...args], { cwd, encoding: 'utf8' });
 }
 
-function cli(...args) {
+function runCli(args, input) {
   return execFileSync(join(temp, 'node_modules', '.bin', 'lxbrain'), args, {
     cwd: temp,
+    input,
     encoding: 'utf8',
     env: { ...env, LXBRAIN_HOME: join(temp, 'test workspace') },
     shell: platform === 'win32',
   });
+}
+
+function cli(...args) {
+  return runCli(args);
 }
 
 try {
@@ -32,6 +37,9 @@ try {
     'dist/cli.js',
     'dist/context.js',
     'dist/core.js',
+    'dist/detection.js',
+    'dist/onboarding.js',
+    'dist/preferences.js',
     'dist/project.js',
     'dist/storage.js',
     'dist/templates.js',
@@ -66,15 +74,21 @@ try {
   const handoff = cli('context', 'show');
   assert.match(handoff, /decisions\.md[\s\S]*offline-reading[\s\S]*tasks\.md[\s\S]*test-export/);
   assert.doesNotMatch(handoff, /offline-test/);
+  const config = runCli(['configure'], 'codex,claude,gemini\nollama\nn\nexample:1b\nyes\n');
+  assert.match(config, /Preferences saved/);
+  assert.equal(JSON.parse(cli('config', 'show')).localModels.ollama, 'example:1b');
+  assert.doesNotMatch(cli('context', 'show', '--with-global'), /example:1b/);
   for (const [agent, name] of [
     ['codex', 'AGENTS.md'],
     ['claude', 'CLAUDE.md'],
+    ['gemini', 'GEMINI.md'],
   ]) {
     const preview = cli('agent', 'init', agent, '--dry-run');
     assert.match(cli('agent', 'init', agent), /Initialized/);
     assert.equal(readFileSync(join(temp, name), 'utf8'), preview);
     assert.doesNotMatch(preview, /offline-test|offline-reading|test-export/);
   }
+  assert.match(cli('agent', 'init', 'generic'), /No files changed/);
   stdout.write(
     `Verified ${archive.id}: ${archive.files.length} files, offline installation and CLI passed.\n`,
   );
