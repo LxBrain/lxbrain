@@ -13,24 +13,31 @@ npm install --global lxbrain
 lxbrain --version
 ```
 
-**New in 0.9.0** — [Close a session](#close-a-session) by reviewing a decision, its reason and a follow-up task together. Existing notes and guides need no migration. To try the CLI without a global install, see [Run from source](#run-from-source).
+**Version 1.0** adds [a readiness check and a four-field handoff](#prepare-a-handoff). Existing notes and guides need no migration. To try the CLI without a global install, see [Run from source](#run-from-source).
 
 ## Quick start
 
 Run `lxbrain init` once to set up a personal profile and choose your tools. You can skip this step and start directly with a project.
 
-From the root of a project, create its local memory. If the notes are private, add `.lxbrain/` to your project's ignore rules before committing any changes.
+From the project root, run `lxbrain project init`. Enter a goal such as “Make project notes portable” when prompted. If the notes are private, add `.lxbrain/` to your project's ignore rules before committing changes.
+
+At the end of a session, review your decision and next action. Run the following in a terminal and confirm the additions when ready.
 
 ```sh
-lxbrain project init
-lxbrain decision add "Use Markdown" --why "Read notes offline"
-lxbrain task add "Test an export"
+lxbrain session close --decision "Use Markdown" --why "Read notes offline" --next "Test an export"
+```
+
+Open another terminal in the project or a subdirectory. You can now pick up the work without a model.
+
+```sh
 lxbrain resume
+lxbrain session check
+lxbrain session handoff
 ```
 
 Edit `.lxbrain/context.md` to describe the project goal and current state. When you finish an action, change `[ ]` to `[x]` in `.lxbrain/tasks.md`.
 
-With an existing local model, you can [ask a question about these notes](#chat-with-a-local-model). To share them manually, [prepare a handoff](#resume-a-session).
+Review the handoff before pasting it into a new chat. For an assistant with file access, you can [install a project guide](#agent-guides). With an existing local model, you can [ask a question about these notes](#chat-with-a-local-model).
 
 ## Guided setup
 
@@ -83,6 +90,28 @@ Fenced examples and nested tasks are skipped. Missing entries, duplicate goal he
 `lxbrain resume --json` returns `version: 1` and four fields named `goal`, `decision`, `reason` and `next`. Each holds `text`, `file`, `startLine` and `endLine`, or `null` for an unknown field. Line numbers start at one and include both ends. They refer to the current files.
 
 ### Prepare a handoff
+
+Choose how much to share. All three commands run offline and read the files again on every call.
+
+| Command                   | What it prints                                                                          |
+| ------------------------- | --------------------------------------------------------------------------------------- |
+| `lxbrain session check`   | Presence, source file and line numbers for each fact, without its text                  |
+| `lxbrain session handoff` | Four short fields with line references, unknowns and instructions for another assistant |
+| `lxbrain context show`    | Full project notes with source labels, optionally filtered or compacted                 |
+
+Use `lxbrain session check && lxbrain session handoff` to print the handoff only if all four facts are present. To share partial progress, run `lxbrain session handoff` directly. A check can identify missing entries, duplicate goal headings and multiple reasons for the latest decision. It cannot verify the truth or freshness of your notes.
+
+For automation, `lxbrain session check --json` returns `version: 1`, a Boolean `ready` and a `fields` array. Each entry contains `field`, `status` and `file`. A `present` field includes one-based `startLine` and `endLine`. A `missing` or `ambiguous` entry has no line range. Read the exit status before processing output.
+
+| Exit code | Meaning                                                                               |
+| --------- | ------------------------------------------------------------------------------------- |
+| `0`       | All four facts are present.                                                           |
+| `2`       | The check succeeded and printed a report with gaps or ambiguity.                      |
+| `1`       | An invalid command or inaccessible workspace prevented the check. See standard error. |
+
+For example, to switch assistants while studying, write “Review volcanoes” under `## Goal`. Record the decision “Use flashcards” with the reason “Practice recall” and the task “Draw a caldera”. Paste `lxbrain session handoff` into a fresh chat. After finishing the drawing, mark it `[x]` and add “Explain a fault” with `lxbrain task add "Explain a fault"`. Run the handoff again. Only the new task should appear.
+
+### Share the full notes
 
 Run `lxbrain context show` from the project or a subdirectory. It prints a Markdown prompt followed by the full text of each project file in a separate fenced block. Review it before pasting it into a new session. The CLI reads the files again on every call, so manual edits appear immediately.
 
@@ -167,7 +196,9 @@ You can give an agent a short guide that points it to the current notes. From an
 
 The `cursor`, `copilot` and `opencode` choices share the same `AGENTS.md` as `codex` and `generic`. Selecting several creates one file. Instruction discovery varies across tools and modes. Check [Cursor rules](https://cursor.com/docs/context/rules), [GitHub Copilot repository instructions](https://docs.github.com/en/copilot/how-tos/configure-custom-instructions/add-repository-instructions) or [OpenCode instructions](https://opencode.ai/docs/instructions/) for the client you use. For ChatGPT and other manual assistants, review and paste the output of `lxbrain context show`.
 
-Start a fresh session at the project root and ask the question above. The guide asks the agent to run `lxbrain context show` or read the three local files when the CLI is unavailable. It includes no note contents, personal profile or absolute paths. Generating a guide and printing a handoff never contact a model. Your agent may send the notes it reads to its provider.
+Start a fresh session at the project root and ask the question above. New guides ask the agent to run `lxbrain resume` first, cite source lines and use `lxbrain context show` for more detail. If the CLI is unavailable, the guide points to the three local files. The guide includes no note contents, personal profile or absolute paths. Generating a guide and printing a handoff never contact a model. Your agent may send the notes it reads to its provider.
+
+**Upgrading a guide from 0.x** is optional. Unmodified earlier guides still work and count as installed. They request the full context. Running `agent init` again preserves the file. To adopt the shorter workflow, preview the new guide with `lxbrain agent init codex --dry-run` and merge the instructions you want.
 
 **Check the sources in the answer.** An agent can load the guide without reading the notes. If the answer is missing a decision or cites only the guide, run `lxbrain context show`, review the output and paste it into the session. This also works with assistants that cannot run commands. Record changes in the project notes before switching tools. LxBrain does not import chat history or update notes automatically.
 
@@ -275,7 +306,7 @@ lxbrain eval score codex full < answer.txt
 2. Open a fresh session in that directory. Use a disposable profile or disable automatic memory to prevent earlier answers from carrying over. Ask the printed question. Save only the final answer in `answer.txt` outside the directory.
 3. Pipe that answer into `score` with the same agent and case. This runs offline, accepts up to 1 MiB and omits the original response from its output. Use `--json` for a machine-readable report. Remove the temporary directory when done.
 
-For agents, `none` creates an empty directory. `manual` puts the same project text directly in the agent's instruction file, such as `CLAUDE.md` or `AGENTS.md`. This measures reading prefilled instructions. Automatic memory needs a separate experiment. Both `full` and `updated` use a generated guide and separate project notes. Record whether the agent actually consulted them. A matching answer alone cannot establish that.
+For agents, `none` creates an empty directory. `manual` puts the same project text directly in the agent's instruction file, such as `CLAUDE.md` or `AGENTS.md`. This measures reading prefilled instructions. Automatic memory needs a separate experiment. Both `full` and `updated` use separate project notes and the original `saffron-v1` guide that requests `context show`. Keeping this guide fixed makes comparisons with 0.x reproducible. To test the new guide, use `agent init` in a fresh project. Record whether the agent actually consulted the notes.
 
 ### Read the scores
 
@@ -353,6 +384,8 @@ Use `lxbrain memory show --dir ./.lxbrain` to read the earlier notes. Copy relev
 | `lxbrain task add "text"`                       | Append an unchecked action.                                       |
 | `lxbrain task show`                             | Print the task file including completed actions.                  |
 | `lxbrain session close`                         | Review a decision, reason or follow-up task before saving.        |
+| `lxbrain session check`                         | Check for missing or ambiguous facts. Supports `--json`.          |
+| `lxbrain session handoff`                       | Print a short, cited Markdown handoff for another assistant.      |
 | `lxbrain resume`                                | See project facts with line references. Add `--json` for scripts. |
 | `lxbrain context inspect`                       | Measure selected notes without printing their contents.           |
 | `lxbrain context show`                          | Build a Markdown handoff. Add `--with-global` for personal files. |
@@ -382,6 +415,10 @@ Use `lxbrain memory show --dir ./.lxbrain` to read the earlier notes. Copy relev
 | `lxbrain --version` or `-v`                     | Print the installed version.                                      |
 
 Quote multi-word entries. Use `lxbrain memory add -- "- starts with a dash"` for text beginning with a hyphen. Errors go to standard error and return a nonzero exit code.
+
+## Compatibility in 1.x
+
+The public interface consists of the documented CLI commands, the Markdown workspace layout and versioned JSON outputs. The CLI works with the existing 0.9 workspace and uses the same personal and project directories. Scripts should read the JSON `version`, ignore additional fields they do not recognize and use exit codes. Human-readable phrasing, guide templates and compiled module paths can change.
 
 ## Editing and privacy
 

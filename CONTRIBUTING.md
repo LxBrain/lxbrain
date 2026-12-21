@@ -22,7 +22,7 @@ Use temporary directories for manual checks. Pass `--dir` on every command or te
 - `src/project.ts` handles project discovery, decisions, tasks and the combined view.
 - `src/context.ts` selects notes, measures their UTF-8 size and renders Markdown or JSON.
 - `src/compact.ts` identifies list items outside fences and keeps indented explanations together.
-- `src/resume.ts` extracts project facts with inclusive line references.
+- `src/resume.ts` extracts project facts, checks readiness and renders the short handoff.
 - `src/session.ts` reviews the end of a session and plans project-only appends.
 - `src/prompts.ts` shares input and confirmation handling between setup and session review.
 - `src/agents.ts` checks and generates project guides using shared conflict rules.
@@ -58,6 +58,8 @@ For context changes, check the default Markdown against the previous release. Ke
 For chat changes, test the exact outgoing requests against a mock transport. A preview must work offline. Test rejection of unknown or remote models before sharing notes, history reset and failure paths without leaking server error bodies. For a live check, create a fictional project, ask about one recorded decision, follow up about a task, then ask for a missing fact. Compare each answer to `/sources`. Record model quality separately from transport and isolation results.
 
 For `session close`, test cancellation, piped input, an earlier open task and stale or invalid files before either append. For `resume`, check the exact line ranges and repeat after manual edits. Use both the full and updated fictional projects. Test duplicate headings and missing reasons. Check that `context inspect` counts the bytes in the selected export and that an over-limit chat makes no HTTP requests. Verify `agent status` against `agent init` with pre-existing, edited and linked files.
+
+For 1.x, preserve the documented Markdown layout and versioned JSON contracts. The check command returns exit code 2 with a diagnostic on standard output when facts are missing or ambiguous. Test this separately from exit code 1 on an invalid workspace. Ensure previous guides remain recognized, including the original `saffron-v1` instructions.
 
 ### Manual session check
 

@@ -2,6 +2,18 @@
 
 LxBrain follows [Semantic Versioning](https://semver.org/).
 
+## 1.0.0
+
+### Added
+
+- `session check` reports whether the goal, latest decision, reason and next task are present without showing their text. It supports versioned JSON and exits with code 2 for missing or ambiguous fields.
+- `session handoff` produces a short Markdown prompt with the same four facts and line references as `resume`. It marks unknowns and excludes personal files.
+
+### Compatibility
+
+- The stable interface covers the documented CLI, Markdown workspace and versioned JSON formats. Existing notes and settings need no migration.
+- New agent guides start with `lxbrain resume` and use `context show` for details. Original guides stay installed and unchanged. The `saffron-v1` exercise keeps its original guide for comparable results.
+
 ## 0.9.0
 
 ### Added
