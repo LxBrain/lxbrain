@@ -13,7 +13,7 @@ npm install --global lxbrain
 lxbrain --version
 ```
 
-Project commands arrived in **0.2.0**, session handoffs in **0.3.0** and guided setup in **0.4.0**. Source selection, compact handoffs and JSON exports require **0.5.0 or later**. Local chat requires **0.6.0 or later**. [Comparative evaluation](#compare-models-and-agents) requires **0.7.0 or later**. If your installed version is older, see [Run from source](#run-from-source).
+**New in 0.8.0** — [Read project facts with line references](#resume-a-session), [measure notes before sharing](#measure-notes-before-sharing) and [check project guides](#agent-guides). Existing notes and guides need no migration. If you prefer to try the CLI without a global install, see [Run from source](#run-from-source).
 
 ## Quick start
 
@@ -25,7 +25,7 @@ From the root of a project, create its local memory. If the notes are private, a
 lxbrain project init
 lxbrain decision add "Use Markdown" --why "Read notes offline"
 lxbrain task add "Test an export"
-lxbrain project show
+lxbrain resume
 ```
 
 Edit `.lxbrain/context.md` to describe the project goal and current state. When you finish an action, change `[ ]` to `[x]` in `.lxbrain/tasks.md`.
@@ -45,6 +45,27 @@ When creating a workspace in a terminal, LxBrain asks questions and waits for co
 **Scripts and CI** can use `lxbrain init --no-interactive` and `lxbrain project init --no-interactive` to create only Markdown templates. This is also the default when input or output is redirected or `CI` is set. Use `-i` or `--interactive` to request the questions explicitly.
 
 ## Resume a session
+
+Run `lxbrain resume` from the project or a subdirectory to see the current facts offline. For example, after the quick start with a blank project goal, you get the following output.
+
+```text
+Goal — unknown
+Decision — Use Markdown [decisions.md:3]
+Reason — Read notes offline [decisions.md:4]
+Next — Test an export [tasks.md:3]
+```
+
+LxBrain reads only the three project notes. It uses their structure and file order, so no model or personal setup is needed.
+
+- **Goal** comes from the first paragraph under a single `## Goal` or `## Objectif` heading in `context.md`.
+- **Decision** comes from the last top-level list item in `decisions.md`. **Reason** comes from its indented `- **Why** …` or `- Motif — …` entry. The CLI leaves out the timestamp it added.
+- **Next** comes from the first unchecked top-level task in `tasks.md`. Check it off and run `lxbrain resume` again to see the next action.
+
+Fenced examples and nested tasks are skipped. Missing entries, duplicate goal headings and multiple reasons for the last decision yield `unknown` in the affected field. For free-form notes or conflicting statements, review the original files. The command cannot determine which statement is true.
+
+`lxbrain resume --json` returns `version: 1` and four fields named `goal`, `decision`, `reason` and `next`. Each holds `text`, `file`, `startLine` and `endLine`, or `null` for an unknown field. Line numbers start at one and include both ends. They refer to the current files.
+
+### Prepare a handoff
 
 Run `lxbrain context show` from the project or a subdirectory. It prints a Markdown prompt followed by the full text of each project file in a separate fenced block. Review it before pasting it into a new session. The CLI reads the files again on every call, so manual edits appear immediately.
 
@@ -78,6 +99,20 @@ lxbrain context show --only decisions,tasks --compact
 Use `lxbrain context show --with-global --only context,profile` to add your profile to the project overview while leaving out your journal. With `--only`, the selection is exhaustive. Without `--only`, `--with-global` adds both personal files. Tool preferences in `config.json` are always excluded.
 
 **Compact mode** works offline. It follows file order, keeps indented lines with their parent item and skips completed tasks. Use top-level bullets or numbered lists starting in the first column. Mark tasks with `[ ]`, `[x]` or `[X]`. Headings, standalone prose and fenced examples remain in the output. Each shortened source reports its omitted item count. Check the full handoff for older decisions or unusual formatting. Compact mode has no fixed token limit.
+
+### Measure notes before sharing
+
+Inspect the selection first. Use the same options on the export or local chat to enforce a limit.
+
+```sh
+lxbrain context inspect --only decisions,tasks --compact
+lxbrain context show --only decisions,tasks --compact --max-bytes 4096
+lxbrain chat "What's next?" --only decisions,tasks --compact --max-bytes 4096 --provider ollama --model llama3.2:1b --dry-run
+```
+
+`context inspect` reports scope, filename, UTF-8 bytes and omitted item count for each selected source without printing its contents. Add `--json` for `version`, `compact`, `totalBytes` and `sources`. Personal files still require `--with-global`.
+
+`--max-bytes` accepts a positive integer. The limit covers the combined note text after selection and compaction. Labels, formatting around notes, prompts and conversation history are excluded. This count cannot predict a model's token usage. If the total exceeds the limit, the command exits with an error before printing any notes or contacting a model server. It never truncates a note. Each command reads the files again and the default has no note budget.
 
 ### Export JSON
 
@@ -121,7 +156,17 @@ Start a fresh session at the project root and ask the question above. The guide 
 
 **Existing instructions stay intact.** Repeating the command with an unchanged guide is safe. If the file contains your own rules, preview the guide and merge the relevant lines manually. Guided setup checks every selected guide for conflicts before creating project files. LxBrain checks for `AGENTS.override.md` before installing a shared guide. The Claude Code option checks `.claude/` and a custom `AGENTS.md`. The OpenCode option checks for a custom `CLAUDE.md` that a new `AGENTS.md` would hide. Review inherited instructions in parent directories as well.
 
-Guide creation needs a project workspace named `.lxbrain`. For a custom directory such as `./notes`, use `lxbrain context show --dir ./notes` and share the output yourself.
+Run `lxbrain agent status` to review all seven choices or `lxbrain agent status codex --json` to check one. This reads the project guides without creating files, starting agents or printing instructions. It uses the same checks as `agent init`. The JSON result has `version: 1` and a `guides` array.
+
+| Status        | Meaning                                                                                  |
+| ------------- | ---------------------------------------------------------------------------------------- |
+| `installed`   | The file matches the LxBrain guide. Tools sharing the file can show the same result.     |
+| `missing`     | The target is absent and no known conflict was found.                                    |
+| `custom`      | The target differs from the generated guide. Review it manually.                         |
+| `blocked`     | Another instruction file triggers a precedence check. The result names it in `conflict`. |
+| `unavailable` | The check could not safely read the target or its surroundings.                          |
+
+These checks cannot confirm that a particular agent loaded a guide or read the notes. Guide checks and creation need a project workspace named `.lxbrain`. For a custom directory such as `./notes`, use `lxbrain context show --dir ./notes` and share the output yourself.
 
 ### Local models
 
@@ -290,7 +335,10 @@ Use `lxbrain memory show --dir ./.lxbrain` to read the earlier notes. Copy relev
 | `lxbrain decision show`                         | Print the decision log.                                           |
 | `lxbrain task add "text"`                       | Append an unchecked action.                                       |
 | `lxbrain task show`                             | Print the task file including completed actions.                  |
+| `lxbrain resume`                                | See project facts with line references. Add `--json` for scripts. |
+| `lxbrain context inspect`                       | Measure selected notes without printing their contents.           |
 | `lxbrain context show`                          | Build a Markdown handoff. Add `--with-global` for personal files. |
+| `lxbrain context show --max-bytes 4096`         | Refuse an oversized selection. Also available in chat.            |
 | `lxbrain context show --only decisions,tasks`   | Read only the chosen sources.                                     |
 | `lxbrain context show --compact`                | Keep recent decisions and upcoming tasks.                         |
 | `lxbrain context show --json`                   | Export the selected sources as JSON.                              |
@@ -305,6 +353,7 @@ Use `lxbrain memory show --dir ./.lxbrain` to read the earlier notes. Copy relev
 | `lxbrain agent init gemini`                     | Create `GEMINI.md`. Use `--dry-run` to preview it.                |
 | `lxbrain agent init generic`                    | Create `AGENTS.md` for a compatible tool.                         |
 | `lxbrain agent detect`                          | Check local commands. Add `--models` to query both servers.       |
+| `lxbrain agent status [agent]`                  | Check project guides. Add `--json` for scripts.                   |
 | `lxbrain init`                                  | Set up personal notes and optional preferences.                   |
 | `lxbrain configure`                             | Choose assistants, providers and models again.                    |
 | `lxbrain config show`                           | Print saved tool preferences as JSON.                             |

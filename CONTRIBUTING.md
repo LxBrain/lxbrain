@@ -20,9 +20,10 @@ Use temporary directories for manual checks. Pass `--dir` on every command or te
 - `src/cli.ts` handles arguments, output and exit codes.
 - `src/core.ts` handles personal memory and shared entry formatting.
 - `src/project.ts` handles project discovery, decisions, tasks and the combined view.
-- `src/context.ts` renders selected sources as a Markdown handoff or a versioned JSON object.
-- `src/compact.ts` filters decision and task lists while keeping indented explanations together.
-- `src/agents.ts` generates project guides and checks for existing instructions.
+- `src/context.ts` selects notes, measures their UTF-8 size and renders Markdown or JSON.
+- `src/compact.ts` identifies list items outside fences and keeps indented explanations together.
+- `src/resume.ts` extracts project facts with inclusive line references.
+- `src/agents.ts` checks and generates project guides using shared conflict rules.
 - `src/onboarding.ts` prompts for personal and project setup, previews changes and requests confirmation.
 - `src/preferences.ts` validates personal tool settings and handles updates to `config.json`.
 - `src/detection.ts` checks for executables and handles optional loopback model listings.
@@ -53,6 +54,8 @@ Use `--interactive` with scripted answers to test guided setup. Verify cancellat
 For context changes, check the default Markdown against the previous release. Keep both formats on the same selection and filtering path. Test omission counts, multi-line entries, fenced examples, empty files and explicit access to personal sources. Keep machine-specific paths and tool preferences out of export metadata.
 
 For chat changes, test the exact outgoing requests against a mock transport. A preview must work offline. Test rejection of unknown or remote models before sharing notes, history reset and failure paths without leaking server error bodies. For a live check, create a fictional project, ask about one recorded decision, follow up about a task, then ask for a missing fact. Compare each answer to `/sources`. Record model quality separately from transport and isolation results.
+
+For `resume`, check the exact line ranges and repeat after manual edits. Use both the full and updated fictional projects. Test duplicate headings and missing reasons. Check that `context inspect` counts the bytes in the selected export and that an over-limit chat makes no HTTP requests. Verify `agent status` against `agent init` with pre-existing, edited and linked files.
 
 ### Manual session check
 

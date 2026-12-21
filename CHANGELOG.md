@@ -2,6 +2,18 @@
 
 LxBrain follows [Semantic Versioning](https://semver.org/).
 
+## 0.8.0 — 2026-12-21
+
+### Added
+
+- `resume` reads the goal, latest decision, reason and next open task from project Markdown. It cites the file and line range for each known field and works without a model.
+- `context inspect` reports selected files, UTF-8 sizes and omitted items without printing note contents. `context show` and `chat` accept `--max-bytes` to stop an oversized handoff before output or network access.
+- `agent status [agent]` reviews local guides using the same conflict checks as installation. All three new commands support `--json`.
+
+### Changed
+
+- The Claude Code guide check rejects a linked `.claude` directory before inspecting nested instructions. Existing guide contents and workspace formats are unchanged.
+
 ## 0.7.0 — 2026-12-21
 
 ### Added
