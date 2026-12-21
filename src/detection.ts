@@ -1,6 +1,6 @@
 import { accessSync, constants, statSync } from 'node:fs';
-import http from 'node:http';
 import { delimiter, isAbsolute, join } from 'node:path';
+import { localJSON, providers, type Provider } from './local.js';
 
 export const commands = {
   codex: ['codex'],
@@ -13,8 +13,7 @@ export const commands = {
   lmstudio: ['lms'],
 };
 
-export const providers = { ollama: 'Ollama', lmstudio: 'LM Studio' };
-export type Provider = keyof typeof providers;
+export { providers, type Provider };
 export const providerIds = Object.keys(providers) as Provider[];
 
 function executable(file: string): boolean {
@@ -56,7 +55,7 @@ export function modelNames(provider: Provider, response: unknown): string[] {
   }
   const names = new Set<string>();
   for (const item of response.models) {
-    if (!item || typeof item !== 'object') continue;
+    if (!item || typeof item !== 'object' || item.remote_host || item.remote_model) continue;
     if (provider === 'lmstudio' && item.type !== 'llm') continue;
     if (
       provider === 'ollama' &&
@@ -70,44 +69,8 @@ export function modelNames(provider: Provider, response: unknown): string[] {
   return [...names].sort();
 }
 
-const endpoints = {
-  ollama: { port: 11434, path: '/api/tags' },
-  lmstudio: { port: 1234, path: '/api/v1/models' },
-};
-
-// Only an explicit request may list models. No prompts, credentials, proxy or redirects.
-export function listModels(provider: Provider): Promise<string[]> {
-  return new Promise((resolve, reject) => {
-    const req = http.get({ hostname: '127.0.0.1', ...endpoints[provider], agent: false }, (res) => {
-      if (res.statusCode !== 200) {
-        res.destroy();
-        reject(new Error('Model service unavailable'));
-        return;
-      }
-      const chunks: Buffer[] = [];
-      let size = 0;
-      res.on('error', reject);
-      res.on('data', (chunk: Buffer) => {
-        size += chunk.length;
-        if (size > 1024 * 1024) {
-          res.destroy();
-          reject(new Error('Model list too large'));
-          return;
-        }
-        chunks.push(chunk);
-      });
-      res.on('end', () => {
-        try {
-          resolve(modelNames(provider, JSON.parse(Buffer.concat(chunks).toString('utf8'))));
-        } catch (error) {
-          reject(error);
-        }
-      });
-    });
-    const timer = setTimeout(() => req.destroy(new Error('Model lookup timed out')), 1500);
-    req.on('close', () => clearTimeout(timer));
-    req.on('error', reject);
-  });
+export async function listModels(provider: Provider, signal?: AbortSignal): Promise<string[]> {
+  return modelNames(provider, await localJSON(provider, 'list', undefined, signal));
 }
 
 export async function discoverModels(provider: Provider): Promise<string[] | undefined> {

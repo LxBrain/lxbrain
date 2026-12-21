@@ -34,11 +34,13 @@ try {
     'LICENSE',
     'README.md',
     'dist/agents.js',
+    'dist/chat.js',
     'dist/cli.js',
     'dist/compact.js',
     'dist/context.js',
     'dist/core.js',
     'dist/detection.js',
+    'dist/local.js',
     'dist/onboarding.js',
     'dist/preferences.js',
     'dist/project.js',
@@ -78,6 +80,11 @@ try {
   const config = runCli(['configure'], 'codex,claude,gemini\nollama\nn\nexample:1b\nyes\n');
   assert.match(config, /Preferences saved/);
   assert.equal(JSON.parse(cli('config', 'show')).localModels.ollama, 'example:1b');
+  const previewChat = JSON.parse(cli('chat', 'Next?', '--only', 'tasks', '--dry-run'));
+  assert.equal(previewChat.url, 'http://127.0.0.1:11434/api/chat');
+  assert.equal(previewChat.body.model, 'example:1b');
+  assert.match(previewChat.body.messages[1].content, /test-export/);
+  assert.doesNotMatch(JSON.stringify(previewChat), /offline-test|offline-reading|config\.json/);
   assert.doesNotMatch(cli('context', 'show', '--with-global'), /example:1b/);
   for (const task of ['check-sources', 'check-privacy', 'later-task']) cli('task', 'add', task);
   const compact = cli('context', 'show', '--only', 'tasks', '--compact');

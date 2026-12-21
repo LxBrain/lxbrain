@@ -170,7 +170,10 @@ async function personal(
     );
   }
   if (localModels.ollama || localModels.lmstudio) {
-    next.push('Review the project notes before sharing them with a model.');
+    const preferred = localModels.ollama ? 'ollama' : 'lmstudio';
+    next.push('Preview your first local question before sending it.');
+    next.push(`  lxbrain chat "What should I do next?" --provider ${preferred} --dry-run`);
+    next.push('Remove --dry-run to ask the model. You can also pipe notes to an external CLI.');
     if (localModels.ollama) next.push(`  lxbrain context show | ollama run ${localModels.ollama}`);
     if (localModels.lmstudio)
       next.push(

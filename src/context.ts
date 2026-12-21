@@ -27,21 +27,28 @@ function renderSource(source: Excerpt): string {
   return `## ${sourceLabel(source)}${omitted}\n\n${fence}markdown\n${content}${newline}${fence}`;
 }
 
-interface ContextOptions {
-  format?: 'markdown' | 'json';
+export interface Selection {
   compact?: boolean;
   only?: string | undefined;
+}
+
+export function selectedNotes(
+  directory: string,
+  globalDirectory: string | undefined,
+  options: Selection,
+): Excerpt[] {
+  return readSources(directory, globalDirectory, options.only).map((source) =>
+    options.compact ? compactSource(source) : { ...source, omittedItems: 0 },
+  );
 }
 
 export function readContext(
   directory: string,
   globalDirectory?: string,
-  options: ContextOptions = {},
+  options: Selection & { format?: 'markdown' | 'json' } = {},
 ): string {
   const { format = 'markdown', compact = false, only } = options;
-  const sources = readSources(directory, globalDirectory, only).map((source) =>
-    compact ? compactSource(source) : { ...source, omittedItems: 0 },
-  );
+  const sources = selectedNotes(directory, globalDirectory, options);
   if (format === 'json') {
     return JSON.stringify({ version: 1, compact, sources }, null, 2) + '\n';
   }

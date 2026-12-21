@@ -2,6 +2,7 @@
 import { createRequire } from 'node:module';
 import { parseArgs } from 'node:util';
 import { initializeAgent, instructions, isAgent } from './agents.js';
+import { chat } from './chat.js';
 import { readContext } from './context.js';
 import { detectionReport } from './detection.js';
 import { onboard } from './onboarding.js';
@@ -48,11 +49,19 @@ Session handoff:
                       generic, codex, cursor, copilot, opencode → AGENTS.md
                       claude → CLAUDE.md, gemini → GEMINI.md
 
+Local chat:
+  chat [question]     Ask a quoted question or start a conversation in a terminal
+                      /sources shows notes, /clear resets history, /exit quits
+    --provider <id>   Select ollama or lmstudio
+    --model <id>      Override the saved model for this session
+    --dry-run         Preview a question and selected notes offline
+  Chat also accepts --only, --compact, --dir and --with-global.
+
 Options:
   --dir <path>        Use this exact workspace directory for the command
-  --with-global       Include personal files in project show or context show
-  --dry-run           Preview agent instructions without writing a file
-  -i, --interactive   Guide setup on existing workspaces or redirected input
+  --with-global       Allow personal notes in project show, context show or chat
+  --dry-run           Preview agent instructions or a local chat request
+  -i, --interactive   Force guided setup or read chat turns from redirected input
   --no-interactive    Skip prompts on init or project init
   --models            List model IDs from local Ollama and LM Studio servers
   -h, --help          Show this help
@@ -90,6 +99,8 @@ async function run(args: string[]): Promise<string> {
       interactive: { type: 'boolean', short: 'i' },
       'no-interactive': { type: 'boolean' },
       models: { type: 'boolean' },
+      provider: { type: 'string', multiple: true },
+      model: { type: 'string', multiple: true },
       help: { type: 'boolean', short: 'h' },
       version: { type: 'boolean', short: 'v' },
     },
@@ -107,12 +118,18 @@ async function run(args: string[]): Promise<string> {
   const add = action === 'add' && positionals.length === 3 && entry !== undefined;
   const withGlobal = values['with-global'];
   const why = values.why?.[0];
-  if (
-    (values.only || values.compact || values.format || values.json) &&
-    !(command === 'context' && show)
-  ) {
-    throw new Error('Use --only, --compact, --json and --format only with "context show".');
+  const chatting = command === 'chat' && positionals.length <= 2;
+  const context = command === 'context' && show;
+  if ((values.provider || values.model) && !chatting)
+    throw new Error('Use --provider and --model only with "chat".');
+  if ((values.provider?.length ?? 0) > 1 || (values.model?.length ?? 0) > 1) {
+    throw new Error('Specify --provider and --model at most once.');
   }
+  if ((values.only || values.compact) && !context && !chatting) {
+    throw new Error('Use --only and --compact only with "context show" or "chat".');
+  }
+  if ((values.format || values.json) && !context)
+    throw new Error('Use --json and --format only with "context show".');
   if (values.only && values.only.length > 1)
     throw new Error('Specify --only once with a comma-separated list.');
   if (values.format && (values.format.length > 1 || values.json)) {
@@ -121,11 +138,11 @@ async function run(args: string[]): Promise<string> {
   const format = values.format?.[0] ?? (values.json ? 'json' : 'markdown');
   if (format !== 'markdown' && format !== 'json')
     throw new Error('Choose --format markdown or --format json.');
-  if (withGlobal && (!show || (command !== 'project' && command !== 'context'))) {
-    throw new Error('Use --with-global only with "project show" or "context show".');
+  if (withGlobal && !(chatting || context || (show && command === 'project'))) {
+    throw new Error('Use --with-global only with "project show", "context show" or "chat".');
   }
-  if (values['dry-run'] && !(command === 'agent' && action === 'init')) {
-    throw new Error('Use --dry-run only with "agent init".');
+  if (values['dry-run'] && !chatting && !(command === 'agent' && action === 'init')) {
+    throw new Error('Use --dry-run only with "agent init" or "chat".');
   }
   if (why !== undefined && !(command === 'decision' && add)) {
     throw new Error('Use --why only with "decision add".');
@@ -137,6 +154,28 @@ async function run(args: string[]): Promise<string> {
   if (values.models && !detect) throw new Error('Use --models only with "agent detect".');
   if (values.interactive && values['no-interactive'])
     throw new Error('Choose one interactive mode.');
+  if (chatting) {
+    if (values['no-interactive'] || (values.interactive && action !== undefined)) {
+      throw new Error('Use "chat" for a conversation or "chat <question>" for a single reply.');
+    }
+    if (
+      action === undefined &&
+      (values['dry-run'] || (!values.interactive && !process.stdin.isTTY))
+    ) {
+      throw new Error(
+        'Provide a quoted question. For multiple input lines use "chat -i" without --dry-run.',
+      );
+    }
+    const { directory, globalDirectory } = projectLocation(option);
+    return chat(directory, globalDirectory, action, {
+      provider: values.provider?.[0],
+      model: values.model?.[0],
+      compact: !!values.compact,
+      only: values.only?.[0],
+      withGlobal: !!withGlobal,
+      dryRun: !!values['dry-run'],
+    });
+  }
   if ((values.interactive || values['no-interactive']) && !personalInit && !projectInit) {
     throw new Error('Interactive options require "init" or "project init".');
   }
