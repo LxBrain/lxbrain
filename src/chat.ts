@@ -7,7 +7,7 @@ import { chatURL, localJSON, providers, type Provider } from './local.js';
 import { readPreferences } from './preferences.js';
 import { sourceLabel } from './project.js';
 
-interface Target {
+export interface Target {
   provider: Provider;
   model: string;
 }
@@ -39,6 +39,14 @@ export function chooseTarget(directory: string, requested?: string, model?: stri
       : (readPreferences(directory)?.value.localModels ?? {});
   const configured = Object.keys(saved);
   const provider = requested ?? (configured.length === 1 ? configured[0] : undefined);
+  return localTarget(provider, model, saved);
+}
+
+export function localTarget(
+  provider: string | undefined,
+  model: string | undefined,
+  saved: Partial<Record<Provider, string | null>> = {},
+): Target {
   if (provider !== 'ollama' && provider !== 'lmstudio') {
     throw new Error('Choose a local server with --provider ollama or --provider lmstudio.');
   }
@@ -88,16 +96,21 @@ function terminalText(content: string): string {
   );
 }
 
+export class AnswerLimitError extends Error {}
+
 export function assistantText(provider: Provider, response: unknown): string {
   const invalid = new Error(`Expected a complete text answer from ${providers[provider]}.`);
   if (!record(response) || response.error) throw invalid;
   let message: unknown;
   if (provider === 'ollama') {
-    if (response.done !== true || response.done_reason === 'length') throw invalid;
+    if (response.done !== true) throw invalid;
+    if (response.done_reason === 'length') throw new AnswerLimitError(invalid.message);
     message = response.message;
   } else {
     const choice: unknown = Array.isArray(response.choices) ? response.choices[0] : undefined;
-    if (!record(choice) || choice.finish_reason !== 'stop') throw invalid;
+    if (!record(choice)) throw invalid;
+    if (choice.finish_reason === 'length') throw new AnswerLimitError(invalid.message);
+    if (choice.finish_reason !== 'stop') throw invalid;
     message = choice.message;
   }
   if (
@@ -110,6 +123,52 @@ export function assistantText(provider: Provider, response: unknown): string {
   const text = terminalText(message.content).trim();
   if (!text) throw invalid;
   return text;
+}
+
+export function formatNotes(
+  sources: { file: string; content: string; omittedItems: number }[],
+): string {
+  return sources
+    .map(({ file, content, omittedItems }) => {
+      const omitted = omittedItems ? ` (${omittedItems} omitted)` : '';
+      return `[${file}]${omitted}\n${content.trimEnd()}`;
+    })
+    .join('\n\n');
+}
+
+// Each request starts with the same instructions. Only interactive chat passes prior turns.
+export function chatRequest(
+  target: Target,
+  notes: string,
+  input: string,
+  history: Message[] = [],
+  maxTokens?: number,
+) {
+  if (!input.trim()) throw new Error('A question cannot be empty.');
+  const { provider, model } = target;
+  const content =
+    history.length === 0 && notes ? 'Project files\n' + notes + '\n\n' + input : input;
+  const user: Message = { role: 'user', content };
+  const system: Message = { role: 'system', content: instructions };
+  const body = {
+    model,
+    stream: false,
+    messages: [system, ...history, user],
+    ...(provider === 'ollama'
+      ? { options: { temperature: 0, ...(maxTokens && { num_predict: maxTokens }) } }
+      : { temperature: 0, ...(maxTokens && { max_tokens: maxTokens }) }),
+  };
+  return { url: chatURL(provider), body, user };
+}
+
+export async function sendChat(
+  provider: Provider,
+  body: ReturnType<typeof chatRequest>['body'],
+  signal?: AbortSignal,
+): Promise<string> {
+  await checkModel({ provider, model: body.model }, signal);
+  const result = await localJSON(provider, 'chat', JSON.stringify(body), signal);
+  return assistantText(provider, result);
 }
 
 export async function chat(
@@ -125,28 +184,13 @@ export async function chat(
     options,
   );
   // Keep the notes in a user message. The model never supplies the source list.
-  const notes = sources
-    .map(({ file, content, omittedItems }) => {
-      const omitted = omittedItems ? ` (${omittedItems} omitted)` : '';
-      return `[${file}]${omitted}\n${content.trimEnd()}`;
-    })
-    .join('\n\n');
-  const history: Message[] = [{ role: 'system', content: instructions }];
+  const notes = formatNotes(sources);
+  const history: Message[] = [];
   const { provider, model } = target;
   async function ask(input: string, signal?: AbortSignal): Promise<string> {
-    if (!input.trim()) throw new Error('A question cannot be empty.');
-    const content = history.length === 1 ? 'Project files\n' + notes + '\n\n' + input : input;
-    const user: Message = { role: 'user', content };
-    const body = {
-      model,
-      stream: false,
-      messages: [...history, user],
-      ...(provider === 'ollama' ? { options: { temperature: 0 } } : { temperature: 0 }),
-    };
-    if (options.dryRun) return JSON.stringify({ url: chatURL(provider), body }, null, 2);
-    await checkModel(target, signal);
-    const result = await localJSON(provider, 'chat', JSON.stringify(body), signal);
-    const answer = assistantText(provider, result);
+    const { url, body, user } = chatRequest(target, notes, input, history);
+    if (options.dryRun) return JSON.stringify({ url, body }, null, 2);
+    const answer = await sendChat(provider, body, signal);
     history.push(user, { role: 'assistant', content: answer });
     return answer;
   }
@@ -190,7 +234,7 @@ export async function chat(
       if (input === '/sources') {
         stdout.write(terminalText(notes) + '\n');
       } else if (input === '/clear') {
-        history.length = 1;
+        history.length = 0;
         if (terminal) stdout.write('Conversation cleared. The same notes remain selected.\n');
       } else if (input) {
         const answer = await ask(input, controller.signal);

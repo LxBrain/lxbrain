@@ -5,6 +5,7 @@ import { initializeAgent, instructions, isAgent } from './agents.js';
 import { chat } from './chat.js';
 import { readContext } from './context.js';
 import { detectionReport } from './detection.js';
+import { evaluate } from './evaluation.js';
 import { onboard } from './onboarding.js';
 import { formatPreferences, readPreferences } from './preferences.js';
 import { addMemory, initialize, readMemory, readProfile, resolveDirectory } from './core.js';
@@ -57,10 +58,19 @@ Local chat:
     --dry-run         Preview a question and selected notes offline
   Chat also accepts --only, --compact, --dir and --with-global.
 
+Evaluation (fictional notes only, add --json for details):
+  eval run --provider <id> --model <id>
+                      Compare five local requests, or preview with --dry-run
+  eval prepare <agent> <case>
+                      Create a fresh temporary directory and show the question
+  eval score <agent> <case>
+                      Check an answer from standard input offline
+  Agent cases are none, manual, full and updated.
+
 Options:
   --dir <path>        Use this exact workspace directory for the command
   --with-global       Allow personal notes in project show, context show or chat
-  --dry-run           Preview agent instructions or a local chat request
+  --dry-run           Preview agent instructions, local chat or evaluation
   -i, --interactive   Force guided setup or read chat turns from redirected input
   --no-interactive    Skip prompts on init or project init
   --models            List model IDs from local Ollama and LM Studio servers
@@ -120,16 +130,30 @@ async function run(args: string[]): Promise<string> {
   const why = values.why?.[0];
   const chatting = command === 'chat' && positionals.length <= 2;
   const context = command === 'context' && show;
-  if ((values.provider || values.model) && !chatting)
-    throw new Error('Use --provider and --model only with "chat".');
   if ((values.provider?.length ?? 0) > 1 || (values.model?.length ?? 0) > 1) {
     throw new Error('Specify --provider and --model at most once.');
   }
+  if (command === 'eval') {
+    if (
+      Object.keys(values).some((key) => !['provider', 'model', 'json', 'dry-run'].includes(key))
+    ) {
+      throw new Error('Evaluation uses fictional notes only. Run "lxbrain --help" for options.');
+    }
+    return evaluate(
+      positionals.slice(1),
+      values.provider?.[0],
+      values.model?.[0],
+      !!values['dry-run'],
+      !!values.json,
+    );
+  }
+  if ((values.provider || values.model) && !chatting)
+    throw new Error('Use --provider and --model only with "chat" or "eval run".');
   if ((values.only || values.compact) && !context && !chatting) {
     throw new Error('Use --only and --compact only with "context show" or "chat".');
   }
   if ((values.format || values.json) && !context)
-    throw new Error('Use --json and --format only with "context show".');
+    throw new Error('Use --format with "context show" or --json with "context show" or "eval".');
   if (values.only && values.only.length > 1)
     throw new Error('Specify --only once with a comma-separated list.');
   if (values.format && (values.format.length > 1 || values.json)) {
@@ -142,7 +166,7 @@ async function run(args: string[]): Promise<string> {
     throw new Error('Use --with-global only with "project show", "context show" or "chat".');
   }
   if (values['dry-run'] && !chatting && !(command === 'agent' && action === 'init')) {
-    throw new Error('Use --dry-run only with "agent init" or "chat".');
+    throw new Error('Use --dry-run only with "agent init", "chat" or "eval run".');
   }
   if (why !== undefined && !(command === 'decision' && add)) {
     throw new Error('Use --why only with "decision add".');

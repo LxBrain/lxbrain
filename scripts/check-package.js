@@ -34,12 +34,14 @@ try {
     'LICENSE',
     'README.md',
     'dist/agents.js',
+    'dist/benchmark.js',
     'dist/chat.js',
     'dist/cli.js',
     'dist/compact.js',
     'dist/context.js',
     'dist/core.js',
     'dist/detection.js',
+    'dist/evaluation.js',
     'dist/local.js',
     'dist/onboarding.js',
     'dist/preferences.js',
@@ -85,6 +87,20 @@ try {
   assert.equal(previewChat.body.model, 'example:1b');
   assert.match(previewChat.body.messages[1].content, /test-export/);
   assert.doesNotMatch(JSON.stringify(previewChat), /offline-test|offline-reading|config\.json/);
+  const evaluation = JSON.parse(
+    cli('eval', 'run', '--provider', 'ollama', '--model', 'test-model', '--dry-run'),
+  );
+  assert.equal(evaluation.requests.length, 5);
+  assert.equal(evaluation.requests[0].noteBytes, 0);
+  assert.doesNotMatch(JSON.stringify(evaluation), /offline-test|test-export|example:1b/);
+  const report = JSON.parse(
+    runCli(
+      ['eval', 'score', 'codex', 'full', '--json'],
+      'decision | Use ORME-27 in A6 | decisions.md\nbudget | unknown | -\n',
+    ),
+  );
+  assert.equal(report.result.citations, 1);
+  assert.equal(report.result.unknowns, 1);
   assert.doesNotMatch(cli('context', 'show', '--with-global'), /example:1b/);
   for (const task of ['check-sources', 'check-privacy', 'later-task']) cli('task', 'add', task);
   const compact = cli('context', 'show', '--only', 'tasks', '--compact');
