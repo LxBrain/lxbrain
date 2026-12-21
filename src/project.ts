@@ -1,6 +1,6 @@
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import { entryText, readMemory, readProfile, resolveDirectory } from './core.js';
+import { entryText, resolveDirectory } from './core.js';
 import {
   appendText,
   initializeFiles,
@@ -68,27 +68,50 @@ export function readProjectFile(directory: string, kind: 'task' | 'decision'): s
   return readText(directory, kind === 'task' ? 'tasks.md' : 'decisions.md');
 }
 
+// Only these files can be handed to an assistant. Keep this order for every format.
+const sources = [
+  { id: 'context', scope: 'project' },
+  { id: 'decisions', scope: 'project' },
+  { id: 'tasks', scope: 'project' },
+  { id: 'profile', scope: 'global' },
+  { id: 'memory', scope: 'global' },
+] as const;
+
 export interface MemorySource {
-  label: string;
+  scope: 'project' | 'global';
+  file: `${(typeof sources)[number]['id']}.md`;
   content: string;
 }
 
-export function readSources(directory: string, globalDirectory?: string): MemorySource[] {
-  const sources = Object.keys(projectTemplates).map((name) => ({
-    label: `Project / ${name}`,
-    content: readText(directory, name),
-  }));
-  if (globalDirectory !== undefined) {
-    sources.push(
-      { label: 'Global / profile.md', content: readProfile(globalDirectory) },
-      { label: 'Global / memory.md', content: readMemory(globalDirectory) },
+export function sourceLabel({ scope, file }: MemorySource): string {
+  return (scope === 'project' ? 'Project' : 'Global') + ' / ' + file;
+}
+
+export function readSources(
+  directory: string,
+  globalDirectory?: string,
+  only?: string,
+): MemorySource[] {
+  const selected = only?.split(',').map((name) => name.trim());
+  if (selected?.some((name) => !sources.some(({ id }) => name === id))) {
+    throw new Error(
+      'Use --only with a comma-separated list of context, decisions, tasks, profile or memory.',
     );
   }
-  return sources;
+  const requested = sources.filter(({ id, scope }) =>
+    selected ? selected.includes(id) : scope === 'project' || globalDirectory !== undefined,
+  );
+  const files = requested.map(({ id, scope }) => {
+    const file = `${id}.md` as const;
+    const dir = scope === 'global' ? globalDirectory : directory;
+    if (dir === undefined) throw new Error('Personal sources require --with-global.');
+    return { scope, file, dir };
+  });
+  return files.map(({ scope, file, dir }) => ({ scope, file, content: readText(dir, file) }));
 }
 
 export function readProject(directory: string, globalDirectory?: string): string {
   return readSources(directory, globalDirectory)
-    .map(({ label, content }) => `--- ${label} ---\n${content}`)
+    .map((source) => `--- ${sourceLabel(source)} ---\n${source.content}`)
     .join('\n');
 }

@@ -38,7 +38,11 @@ Project workspace (nearest .lxbrain, stopping at a Git root):
   task show           Print tasks.md
 
 Session handoff:
-  context show        Print a Markdown handoff with source labels
+  context show        Print a handoff with source labels (Markdown by default)
+    --only <sources>  Select context,decisions,tasks or personal profile,memory
+    --compact         Keep the last 3 decisions and first 3 open tasks
+    --json            Output JSON (also available as --format json)
+    --format <type>   Choose markdown or json
   agent detect        Find CLIs on PATH (add --models to query loopback services)
   agent init <agent>  Install a project guide without replacing custom rules
                       generic, codex, cursor, copilot, opencode → AGENTS.md
@@ -78,6 +82,10 @@ async function run(args: string[]): Promise<string> {
       dir: { type: 'string', multiple: true },
       why: { type: 'string', multiple: true },
       'with-global': { type: 'boolean' },
+      only: { type: 'string', multiple: true },
+      format: { type: 'string', multiple: true },
+      compact: { type: 'boolean' },
+      json: { type: 'boolean' },
       'dry-run': { type: 'boolean' },
       interactive: { type: 'boolean', short: 'i' },
       'no-interactive': { type: 'boolean' },
@@ -99,6 +107,20 @@ async function run(args: string[]): Promise<string> {
   const add = action === 'add' && positionals.length === 3 && entry !== undefined;
   const withGlobal = values['with-global'];
   const why = values.why?.[0];
+  if (
+    (values.only || values.compact || values.format || values.json) &&
+    !(command === 'context' && show)
+  ) {
+    throw new Error('Use --only, --compact, --json and --format only with "context show".');
+  }
+  if (values.only && values.only.length > 1)
+    throw new Error('Specify --only once with a comma-separated list.');
+  if (values.format && (values.format.length > 1 || values.json)) {
+    throw new Error('Specify a single output format with --format or --json.');
+  }
+  const format = values.format?.[0] ?? (values.json ? 'json' : 'markdown');
+  if (format !== 'markdown' && format !== 'json')
+    throw new Error('Choose --format markdown or --format json.');
   if (withGlobal && (!show || (command !== 'project' && command !== 'context'))) {
     throw new Error('Use --with-global only with "project show" or "context show".');
   }
@@ -144,8 +166,13 @@ async function run(args: string[]): Promise<string> {
   }
   if (show && (command === 'project' || command === 'context')) {
     const { directory, globalDirectory } = projectLocation(option);
-    const render = command === 'context' ? readContext : readProject;
-    return render(directory, withGlobal ? globalDirectory : undefined);
+    const personal = withGlobal ? globalDirectory : undefined;
+    if (command === 'project') return readProject(directory, personal);
+    return readContext(directory, personal, {
+      format,
+      compact: !!values.compact,
+      only: values.only?.[0],
+    });
   }
   if (command === 'task' || command === 'decision') {
     if (!add && !show) {

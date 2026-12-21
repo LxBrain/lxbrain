@@ -35,6 +35,7 @@ try {
     'README.md',
     'dist/agents.js',
     'dist/cli.js',
+    'dist/compact.js',
     'dist/context.js',
     'dist/core.js',
     'dist/detection.js',
@@ -78,6 +79,17 @@ try {
   assert.match(config, /Preferences saved/);
   assert.equal(JSON.parse(cli('config', 'show')).localModels.ollama, 'example:1b');
   assert.doesNotMatch(cli('context', 'show', '--with-global'), /example:1b/);
+  for (const task of ['check-sources', 'check-privacy', 'later-task']) cli('task', 'add', task);
+  const compact = cli('context', 'show', '--only', 'tasks', '--compact');
+  assert.match(compact, /tasks\.md \(1 item omitted\)[\s\S]*test-export/);
+  assert.doesNotMatch(compact, /later-task|offline-test|offline-reading|example:1b/);
+  const data = JSON.parse(cli('context', 'show', '--json', '--only', 'tasks', '--compact'));
+  assert.equal(data.version, 1);
+  assert.equal(data.compact, true);
+  assert.equal(data.sources.length, 1);
+  assert.equal(data.sources[0].omittedItems, 1);
+  assert.ok(compact.includes(data.sources[0].content));
+  assert.doesNotMatch(cli('context', 'show', '--format', 'json', '--with-global'), /example:1b/);
   for (const [agent, name] of [
     ['codex', 'AGENTS.md'],
     ['claude', 'CLAUDE.md'],
