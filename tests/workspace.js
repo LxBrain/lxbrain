@@ -13,11 +13,12 @@ export function temporaryDirectory(t) {
   return directory;
 }
 
-export function setup(t, workspace) {
+export function setup(t, workspace, nodeArgs = []) {
   const home = temporaryDirectory(t);
-  function run(args, expected = 0, cwd = home) {
-    const { status, stdout, stderr } = spawnSync(execPath, [cli, ...args], {
+  function run(args, expected = 0, cwd = home, input) {
+    const { status, stdout, stderr } = spawnSync(execPath, [...nodeArgs, cli, ...args], {
       cwd,
+      input,
       encoding: 'utf8',
       env: {
         ...env,
@@ -33,7 +34,7 @@ export function setup(t, workspace) {
       assert.equal(stderr, '');
       return stdout;
     }
-    assert.equal(stdout, '');
+    if (input === undefined) assert.equal(stdout, '');
     assert.match(stderr, /^lxbrain: /);
     return stderr;
   }
