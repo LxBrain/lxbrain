@@ -22,6 +22,9 @@ Use temporary directories for manual checks. Pass `--dir` on every command or te
 - `src/project.ts` handles project discovery, decisions, tasks and the combined view.
 - `src/context.ts` renders the same sources as a Markdown handoff.
 - `src/agents.ts` generates project guides and checks for existing instructions.
+- `src/onboarding.ts` prompts for personal and project setup, previews changes and requests confirmation.
+- `src/preferences.ts` validates personal tool settings and handles updates to `config.json`.
+- `src/detection.ts` checks for executables and handles optional loopback model listings.
 - `src/storage.ts` owns filesystem checks, exclusive creation and append-only writes.
 - `src/templates.ts` holds the generic Markdown templates.
 
@@ -39,6 +42,8 @@ Keep terminal behavior in the CLI and use Node.js built-ins where practical. Dis
 | `npm run test:codex`   | Optionally check instruction discovery with Git and a local Codex CLI supporting `debug prompt-input`.     |
 
 Add a regression test for bug fixes. Use temporary workspaces and exercise failure paths as well as successful commands. The optional Codex check uses an isolated home and a temporary Git repository. It inspects the rendered input without asking a model to respond. It runs separately from CI.
+
+Use `--interactive` with scripted answers to test guided setup. Verify cancellation, compatibility with existing Markdown and separation between personal settings and project exports. Keep network tests independent of real services by mocking the HTTP transport. Detection must never start a tool or send workspace data.
 
 ### Manual session check
 

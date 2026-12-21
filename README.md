@@ -13,9 +13,11 @@ npm install --global lxbrain
 lxbrain --version
 ```
 
-Project commands require **0.2.0 or later**. Session handoffs and agent guides require **0.3.0 or later**.
+Project commands require **0.2.0**. Handoffs and the Codex and Claude Code guides arrived in **0.3.0**. Guided setup, additional guide choices and local model discovery require **0.4.0 or later**. If your installed version is older, see [Run from source](#run-from-source).
 
 ## Quick start
+
+Run `lxbrain init` once to set up a personal profile and choose your tools. You can skip this step and start directly with a project.
 
 From the root of a project, create its local memory. If the notes are private, add `.lxbrain/` to your project's ignore rules before committing any changes.
 
@@ -27,6 +29,18 @@ lxbrain project show
 ```
 
 Edit `.lxbrain/context.md` to describe the project goal and current state. When you finish an action, change `[ ]` to `[x]` in `.lxbrain/tasks.md`.
+
+## Guided setup
+
+When creating a workspace in a terminal, LxBrain asks questions and waits for confirmation before writing files. Press Enter to skip a profile field or keep a suggested selection. Choose tools by number or ID, such as `1,2` or `codex,claude`. Enter `none` to clear a selection. At the final prompt, only `y` or `yes` saves changes.
+
+1. **Personal setup** with `lxbrain init` records an optional name, language, work or interests, goals and response style in `profile.md`. Choose your assistants and, optionally, local models. You can choose a tool even if LxBrain cannot find its command.
+2. **Project setup** with `lxbrain project init` asks for a goal and suggests guides based on your personal choices. Confirm a different selection for each project if needed. Choosing `none` skips guide creation. Existing guides stay in place.
+3. **Later changes** with `lxbrain configure` update only your tool preferences. Use `lxbrain config show` to inspect them. Edit `profile.md` directly to change personal details.
+
+**Upgrading from 0.3.0** needs no migration. Use `lxbrain init -i` to add preferences while keeping your existing profile and memory. Run `lxbrain project init -i` at the project root to add guides without rewriting project notes. Plain `init` commands leave initialized workspaces alone.
+
+**Scripts and CI** can use `lxbrain init --no-interactive` and `lxbrain project init --no-interactive` to create only Markdown templates. This is also the default when input or output is redirected or `CI` is set. Use `-i` or `--interactive` to request the questions explicitly.
 
 ## Resume a session
 
@@ -40,29 +54,54 @@ For the example above, a useful answer would be “We chose Markdown to keep not
 
 For raw file contents without the prompt, use `lxbrain project show`. To include personal files in a handoff, explicitly run `lxbrain context show --with-global`. Review the output for sensitive information before sharing it.
 
-### Codex and Claude Code
+### Agent guides
 
 You can give an agent a short guide that points it to the current notes. From an initialized project, preview and install the guide for the tool you use.
 
-| Tool                                                           | Preview                               | Create at the project root                      |
-| -------------------------------------------------------------- | ------------------------------------- | ----------------------------------------------- |
-| [Codex](https://developers.openai.com/codex/guides/agents-md/) | `lxbrain agent init codex --dry-run`  | `lxbrain agent init codex` creates `AGENTS.md`  |
-| [Claude Code](https://code.claude.com/docs/en/memory)          | `lxbrain agent init claude --dry-run` | `lxbrain agent init claude` creates `CLAUDE.md` |
+| Tool                                                           | Preview                                | Create at the project root                       |
+| -------------------------------------------------------------- | -------------------------------------- | ------------------------------------------------ |
+| [Codex](https://developers.openai.com/codex/guides/agents-md/) | `lxbrain agent init codex --dry-run`   | `lxbrain agent init codex` creates `AGENTS.md`   |
+| [Claude Code](https://code.claude.com/docs/en/memory)          | `lxbrain agent init claude --dry-run`  | `lxbrain agent init claude` creates `CLAUDE.md`  |
+| [Gemini CLI](https://geminicli.com/docs/cli/gemini-md/)        | `lxbrain agent init gemini --dry-run`  | `lxbrain agent init gemini` creates `GEMINI.md`  |
+| Other tools that read `AGENTS.md`                              | `lxbrain agent init generic --dry-run` | `lxbrain agent init generic` creates `AGENTS.md` |
 
-Start a fresh session at the project root and ask the question above. The guide asks the agent to run `lxbrain context show` or read the three local files when the CLI is unavailable. It includes no note contents, personal profile or absolute paths. LxBrain does not launch a model or transmit data. Your agent may send the notes it reads to its provider.
+The `cursor`, `copilot` and `opencode` choices share the same `AGENTS.md` as `codex` and `generic`. Selecting several creates one file. Instruction discovery varies across tools and modes. Check [Cursor rules](https://cursor.com/docs/context/rules), [GitHub Copilot repository instructions](https://docs.github.com/en/copilot/how-tos/configure-custom-instructions/add-repository-instructions) or [OpenCode instructions](https://opencode.ai/docs/instructions/) for the client you use. For ChatGPT and other manual assistants, review and paste the output of `lxbrain context show`.
+
+Start a fresh session at the project root and ask the question above. The guide asks the agent to run `lxbrain context show` or read the three local files when the CLI is unavailable. It includes no note contents, personal profile or absolute paths. LxBrain never launches a model or sends it your notes. Your agent may send the notes it reads to its provider.
 
 **Check the sources in the answer.** An agent can load the guide without reading the notes. If the answer is missing a decision or cites only the guide, run `lxbrain context show`, review the output and paste it into the session. This also works with assistants that cannot run commands. Record changes in the project notes before switching tools. LxBrain does not import chat history or update notes automatically.
 
-**Existing instructions stay intact.** Repeating the command with an unchanged guide is safe. If the file contains your own rules, preview the guide and merge the relevant lines manually. LxBrain also checks for a local `AGENTS.override.md` before setting up Codex. For Claude Code, it checks for instructions in `.claude/` and for a custom `AGENTS.md` before creating `CLAUDE.md`. Review inherited instructions in parent directories as well.
+**Existing instructions stay intact.** Repeating the command with an unchanged guide is safe. If the file contains your own rules, preview the guide and merge the relevant lines manually. Guided setup checks every selected guide for conflicts before creating project files. LxBrain checks for `AGENTS.override.md` before installing a shared guide. The Claude Code option checks `.claude/` and a custom `AGENTS.md`. The OpenCode option checks for a custom `CLAUDE.md` that a new `AGENTS.md` would hide. Review inherited instructions in parent directories as well.
 
 Guide creation needs a project workspace named `.lxbrain`. For a custom directory such as `./notes`, use `lxbrain context show --dir ./notes` and share the output yourself.
+
+### Local models
+
+`lxbrain agent detect` checks executable names in absolute directories on `PATH`. It never runs those programs. An installed desktop app may have no command on `PATH`, and a detected command alone says nothing about whether a server is running.
+
+Use `lxbrain agent detect --models` to query both local servers. During guided setup, LxBrain asks separately before querying only the servers you selected.
+
+| Service                                                   | Model list                                |
+| --------------------------------------------------------- | ----------------------------------------- |
+| [Ollama](https://docs.ollama.com/api/tags)                | `GET http://127.0.0.1:11434/api/tags`     |
+| [LM Studio](https://lmstudio.ai/docs/developer/rest/list) | `GET http://127.0.0.1:1234/api/v1/models` |
+
+These requests carry no notes, prompts or credentials. LxBrain ignores redirects and limits each request to 1.5 seconds and 1 MiB. If a server is unavailable, enter a model ID manually or type `-` to decide later. Model lists can include entries that cannot follow instructions. A saved ID is a preference, and LxBrain does not download, load or test that model.
+
+To share project notes yourself, review `lxbrain context show` first. Then run one of these examples with your own model ID. Check the destination of your external CLI before sharing private notes.
+
+```sh
+lxbrain context show | ollama run llama3.2:1b
+lxbrain context show | lms chat my-model -p "What should I do next?"
+```
 
 ## Personal and project memory
 
 ```text
 ~/.lxbrain/                 # Personal workspace
 ├── profile.md              # Preferences, background and working principles
-└── memory.md               # Cross-project knowledge and journal
+├── memory.md               # Cross-project knowledge and journal
+└── config.json             # Optional assistant and model preferences
 
 my-project/.lxbrain/        # Project workspace
 ├── context.md              # Goal, current state and constraints
@@ -79,6 +118,16 @@ lxbrain project show --with-global
 ```
 
 Only `--with-global` adds your personal profile and memory to the project view. It reads both workspaces without copying or changing their files. If either personal file is missing, the command fails without printing a partial view.
+
+`config.json` stays out of project views and handoffs, including with `--with-global`. It records only the format version, selected assistant IDs and model preferences. A `null` model means you selected the tool and deferred the model choice.
+
+```json
+{
+  "version": 1,
+  "agents": ["codex", "claude", "gemini"],
+  "localModels": { "ollama": "llama3.2:1b", "lmstudio": null }
+}
+```
 
 ### How LxBrain finds a workspace
 
@@ -103,7 +152,7 @@ Use `lxbrain memory show --dir ./.lxbrain` to read the earlier notes. Copy relev
 
 | Command                                        | Effect                                                            |
 | ---------------------------------------------- | ----------------------------------------------------------------- |
-| `lxbrain project init`                         | Create the three project templates.                               |
+| `lxbrain project init`                         | Set up project notes and optionally install guides.               |
 | `lxbrain project show`                         | Print project context, decisions and tasks with source labels.    |
 | `lxbrain project show --with-global`           | Include the personal profile and memory in the output.            |
 | `lxbrain decision add "choice" --why "reason"` | Append a timestamped decision and its required rationale.         |
@@ -113,7 +162,12 @@ Use `lxbrain memory show --dir ./.lxbrain` to read the earlier notes. Copy relev
 | `lxbrain context show`                         | Build a Markdown handoff. Add `--with-global` for personal files. |
 | `lxbrain agent init codex`                     | Create `AGENTS.md`. Add `--dry-run` to print the guide instead.   |
 | `lxbrain agent init claude`                    | Create `CLAUDE.md`. Add `--dry-run` to print the guide instead.   |
-| `lxbrain init`                                 | Initialize the personal profile and memory.                       |
+| `lxbrain agent init gemini`                    | Create `GEMINI.md`. Use `--dry-run` to preview it.                |
+| `lxbrain agent init generic`                   | Create `AGENTS.md` for a compatible tool.                         |
+| `lxbrain agent detect`                         | Check local commands. Add `--models` to query both servers.       |
+| `lxbrain init`                                 | Set up personal notes and optional preferences.                   |
+| `lxbrain configure`                            | Choose assistants, providers and models again.                    |
+| `lxbrain config show`                          | Print saved tool preferences as JSON.                             |
 | `lxbrain profile show`                         | Print the personal profile.                                       |
 | `lxbrain memory show`                          | Print the personal memory.                                        |
 | `lxbrain memory add "text"`                    | Append a personal note with a UTC timestamp.                      |
@@ -126,7 +180,7 @@ Quote multi-word entries. Use `lxbrain memory add -- "- starts with a dash"` for
 
 - Edit any file directly. New entries go to the end of the relevant file, even if you reorganize its headings.
 - Repeating either initialization command leaves existing files untouched. If only some required files exist, initialization stops before writing. Back up your work, initialize a separate directory with `--dir` and copy only missing templates.
-- Use trusted directories. LxBrain rejects symbolic links at the workspace folder or its Markdown files. On POSIX systems new directories request mode `0700` and files `0600`. Existing permissions stay unchanged.
+- Use trusted directories. LxBrain rejects symbolic links at the workspace folder, note files and configuration file. On POSIX systems new directories request mode `0700` and files `0600`. Saving preferences replaces `config.json` with a private file.
 - Notes are plain text. Keep credentials out of them. Command arguments may appear in shell history. Review notes before sharing them with agents or committing them to Git.
 
 ## Run from source
@@ -137,7 +191,7 @@ Use Node.js 24 for development. From a checkout of this repository, try the comp
 npm ci --ignore-scripts
 npm run build
 demo="$(mktemp -d)/.lxbrain"
-node dist/cli.js project init --dir "$demo"
+node dist/cli.js project init --no-interactive --dir "$demo"
 node dist/cli.js decision add "Use Markdown" --why "Read notes offline" --dir "$demo"
 node dist/cli.js task add "Test an export" --dir "$demo"
 node dist/cli.js context show --dir "$demo"

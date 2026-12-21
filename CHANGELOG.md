@@ -2,6 +2,19 @@
 
 LxBrain follows [Semantic Versioning](https://semver.org/).
 
+## 0.4.0 — Unreleased
+
+### Added
+
+- Guided personal and project setup with optional profile fields, a project goal and a confirmation step.
+- Personal assistant and model preferences in `config.json`. Use `configure` to change them and `config show` to inspect them. Context exports always exclude this file.
+- Shared `AGENTS.md` choices for Cursor, GitHub Copilot, OpenCode and other compatible tools, plus `GEMINI.md` for Gemini CLI. Project setup checks for conflicts and writes shared guides once.
+- `agent detect` for command discovery and `agent detect --models` for optional local Ollama and LM Studio model listings.
+
+### Changed
+
+- New workspaces prompt in a terminal outside CI. Use `--no-interactive` for the template-only workflow or `--interactive` to add preferences and guides to existing workspaces. Existing notes remain intact.
+
 ## 0.3.0 — 2026-12-20
 
 ### Added
