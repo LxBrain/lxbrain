@@ -2,7 +2,7 @@
 
 LxBrain follows [Semantic Versioning](https://semver.org/).
 
-## 0.6.0 — Unreleased
+## 0.6.0 — 2026-12-21
 
 ### Added
 
