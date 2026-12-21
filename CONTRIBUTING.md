@@ -28,6 +28,8 @@ Use temporary directories for manual checks. Pass `--dir` on every command or te
 - `src/detection.ts` checks for executables and handles optional loopback model listings.
 - `src/local.ts` handles fixed loopback endpoints, transport limits and errors.
 - `src/chat.ts` selects the local model, checks metadata and manages questions and in-memory history.
+- `src/benchmark.ts` defines the fictional project, the shared question and the scoring rules.
+- `src/evaluation.ts` prepares agent cases, runs independent local requests and formats evaluation reports.
 - `src/storage.ts` owns filesystem checks, exclusive creation and append-only writes.
 - `src/templates.ts` holds the generic Markdown templates.
 
@@ -53,6 +55,8 @@ For context changes, check the default Markdown against the previous release. Ke
 For chat changes, test the exact outgoing requests against a mock transport. A preview must work offline. Test rejection of unknown or remote models before sharing notes, history reset and failure paths without leaking server error bodies. For a live check, create a fictional project, ask about one recorded decision, follow up about a task, then ask for a missing fact. Compare each answer to `/sources`. Record model quality separately from transport and isolation results.
 
 ### Manual session check
+
+Use `lxbrain eval prepare <agent> <case>` and `lxbrain eval score <agent> <case>` for a reproducible extraction test. Verify that `eval run --dry-run` matches the actual requests and that full, compact and updated messages match regular chat previews. Record any change to the facts, question or grading rules with a new benchmark ID so results remain comparable. Keep raw answers out of the repository.
 
 Create two fictional projects with different decisions. Install the guide in each, then open a fresh Codex or Claude Code session in one of them. Ask for the decision, rationale and next action with source files. Check that the answer cites `decisions.md` and `tasks.md` and omits the second project's notes and personal data. Edit one note, start another session and repeat. Record the agent version, sources and observed answer separately from CLI test results.
 

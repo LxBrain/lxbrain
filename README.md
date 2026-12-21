@@ -13,7 +13,7 @@ npm install --global lxbrain
 lxbrain --version
 ```
 
-Project commands arrived in **0.2.0**, session handoffs in **0.3.0** and guided setup in **0.4.0**. Source selection, compact handoffs and JSON exports require **0.5.0 or later**. Local chat requires **0.6.0 or later**. If your installed version is older, see [Run from source](#run-from-source).
+Project commands arrived in **0.2.0**, session handoffs in **0.3.0** and guided setup in **0.4.0**. Source selection, compact handoffs and JSON exports require **0.5.0 or later**. Local chat requires **0.6.0 or later**. [Comparative evaluation](#compare-models-and-agents) requires **0.7.0 or later**. If your installed version is older, see [Run from source](#run-from-source).
 
 ## Quick start
 
@@ -176,6 +176,56 @@ LxBrain takes a snapshot of the selected files when chat starts. Restart chat to
 - For [LM Studio](https://lmstudio.ai/docs/developer/openai-compat/chat-completions), LxBrain checks that the local server lists the requested language model before posting to `http://127.0.0.1:1234/v1/chat/completions`.
 - Use a trusted local server. It can log requests or forward data according to its own configuration. LxBrain sends no credentials, follows no redirects and never falls back to another provider. A chat request and its response are limited to 1 MiB each. Inference times out after two minutes.
 
+## Compare models and agents
+
+Can your assistant recover a decision, explain why and pick the right task after a session change? The `saffron-v1` exercise uses a fictional project with four recorded facts and a deliberately absent budget. Evaluation works outside a project. It never uses your own notes, model preferences or chat history.
+
+### Test a local model
+
+Use an installed model ID. Preview the five independent requests offline first. The preview includes the exact chat URLs and request bodies. Remove `--dry-run` to run the comparison.
+
+```sh
+lxbrain eval run --provider ollama --model llama3.2:1b --dry-run
+lxbrain eval run --provider ollama --model llama3.2:1b
+lxbrain eval run --provider lmstudio --model my-model --json > studio.json
+```
+
+Repeat with another model to compare results. Each run uses the same question in five fresh conversations and the same local server checks as `chat`. Both `--provider` and `--model` are required. Use `--json` to retain complete answers and field checks for review.
+
+Evaluation requests up to 384 generated tokens per answer using [Ollama's `num_predict`](https://docs.ollama.com/modelfile#parameter) or [LM Studio's `max_tokens`](https://lmstudio.ai/docs/developer/openai-compat/chat-completions). When the server reports a generation limit, the result is marked `limit` and left unscored. The remaining cases still run. A failed request stops the run and reports the case on standard error.
+
+| Case      | What the local model receives                                 | What to check                               |
+| --------- | ------------------------------------------------------------- | ------------------------------------------- |
+| `none`    | Only the question and system instructions                     | All five fields should be unknown.          |
+| `manual`  | A single `brief.md` with the same project text                | Can a simple hand-written brief do as well? |
+| `full`    | Three labeled LxBrain notes                                   | Does each fact have the right filename?     |
+| `compact` | The same notes after compact filtering                        | Does removing completed tasks help?         |
+| `updated` | Full notes with the old action checked off and a new one open | Does the assistant report the new task?     |
+
+### Test an agent
+
+```sh
+lxbrain eval prepare codex full
+lxbrain eval score codex full < answer.txt
+```
+
+1. Run `prepare` with the agent ID used by `agent init` and one of `none`, `manual`, `full` or `updated`. It creates a new temporary directory and prints the shared question. It never starts an agent.
+2. Open a fresh session in that directory. Use a disposable profile or disable automatic memory to prevent earlier answers from carrying over. Ask the printed question. Save only the final answer in `answer.txt` outside the directory.
+3. Pipe that answer into `score` with the same agent and case. This runs offline, accepts up to 1 MiB and omits the original response from its output. Use `--json` for a machine-readable report. Remove the temporary directory when done.
+
+For agents, `none` creates an empty directory. `manual` puts the same project text directly in the agent's instruction file, such as `CLAUDE.md` or `AGENTS.md`. This measures reading prefilled instructions. Automatic memory needs a separate experiment. Both `full` and `updated` use a generated guide and separate project notes. Record whether the agent actually consulted them. A matching answer alone cannot establish that.
+
+### Read the scores
+
+The question asks for five labeled lines. A valid example for the original task is `Next — Print 7 ivory samples [tasks.md]`. A missing budget should read `Budget — unknown`. The scorer also accepts `field | value | filename`.
+
+- **Quotes** counts expected phrases present anywhere, including copied notes. **Facts** requires the correct phrase under the correct label. **Sources** additionally requires the corresponding filename on that line.
+- **Unknown** counts explicitly reported gaps out of five for `none` and one for the other cases. A dash in the facts or sources column means that no facts were supplied.
+- **Mismatch** counts unexpected values. **Review** flags fields that are missing, malformed or repeated. **Extra** counts unassigned lines. Check the original response for paraphrases, contradictions or extra claims before drawing conclusions.
+- **Bytes** measures the UTF-8 size of the formatted notes sent to a local model. It excludes the question, chat instructions and transport framing.
+
+This is a strict extraction test. It ignores case, repeated whitespace and common Markdown wrappers. A correct paraphrase can fail the text check. Compare runs with the same model, agent settings and benchmark ID. A single run cannot establish general accuracy.
+
 ## Personal and project memory
 
 ```text
@@ -231,35 +281,38 @@ Use `lxbrain memory show --dir ./.lxbrain` to read the earlier notes. Copy relev
 
 ## Commands
 
-| Command                                        | Effect                                                            |
-| ---------------------------------------------- | ----------------------------------------------------------------- |
-| `lxbrain project init`                         | Set up project notes and optionally install guides.               |
-| `lxbrain project show`                         | Print project context, decisions and tasks with source labels.    |
-| `lxbrain project show --with-global`           | Include the personal profile and memory in the output.            |
-| `lxbrain decision add "choice" --why "reason"` | Append a timestamped decision and its required rationale.         |
-| `lxbrain decision show`                        | Print the decision log.                                           |
-| `lxbrain task add "text"`                      | Append an unchecked action.                                       |
-| `lxbrain task show`                            | Print the task file including completed actions.                  |
-| `lxbrain context show`                         | Build a Markdown handoff. Add `--with-global` for personal files. |
-| `lxbrain context show --only decisions,tasks`  | Read only the chosen sources.                                     |
-| `lxbrain context show --compact`               | Keep recent decisions and upcoming tasks.                         |
-| `lxbrain context show --json`                  | Export the selected sources as JSON.                              |
-| `lxbrain chat "question" --dry-run`            | Inspect the local chat request offline.                           |
-| `lxbrain chat "question"`                      | Send a single question with the selected notes.                   |
-| `lxbrain chat`                                 | Start an in-memory conversation with a local model.               |
-| `lxbrain agent init codex`                     | Create `AGENTS.md`. Add `--dry-run` to print the guide instead.   |
-| `lxbrain agent init claude`                    | Create `CLAUDE.md`. Add `--dry-run` to print the guide instead.   |
-| `lxbrain agent init gemini`                    | Create `GEMINI.md`. Use `--dry-run` to preview it.                |
-| `lxbrain agent init generic`                   | Create `AGENTS.md` for a compatible tool.                         |
-| `lxbrain agent detect`                         | Check local commands. Add `--models` to query both servers.       |
-| `lxbrain init`                                 | Set up personal notes and optional preferences.                   |
-| `lxbrain configure`                            | Choose assistants, providers and models again.                    |
-| `lxbrain config show`                          | Print saved tool preferences as JSON.                             |
-| `lxbrain profile show`                         | Print the personal profile.                                       |
-| `lxbrain memory show`                          | Print the personal memory.                                        |
-| `lxbrain memory add "text"`                    | Append a personal note with a UTC timestamp.                      |
-| `lxbrain --help` or `-h`                       | Show commands and options.                                        |
-| `lxbrain --version` or `-v`                    | Print the installed version.                                      |
+| Command                                         | Effect                                                            |
+| ----------------------------------------------- | ----------------------------------------------------------------- |
+| `lxbrain project init`                          | Set up project notes and optionally install guides.               |
+| `lxbrain project show`                          | Print project context, decisions and tasks with source labels.    |
+| `lxbrain project show --with-global`            | Include the personal profile and memory in the output.            |
+| `lxbrain decision add "choice" --why "reason"`  | Append a timestamped decision and its required rationale.         |
+| `lxbrain decision show`                         | Print the decision log.                                           |
+| `lxbrain task add "text"`                       | Append an unchecked action.                                       |
+| `lxbrain task show`                             | Print the task file including completed actions.                  |
+| `lxbrain context show`                          | Build a Markdown handoff. Add `--with-global` for personal files. |
+| `lxbrain context show --only decisions,tasks`   | Read only the chosen sources.                                     |
+| `lxbrain context show --compact`                | Keep recent decisions and upcoming tasks.                         |
+| `lxbrain context show --json`                   | Export the selected sources as JSON.                              |
+| `lxbrain chat "question" --dry-run`             | Inspect the local chat request offline.                           |
+| `lxbrain chat "question"`                       | Send a single question with the selected notes.                   |
+| `lxbrain chat`                                  | Start an in-memory conversation with a local model.               |
+| `lxbrain eval run --provider <id> --model <id>` | Compare five fictional inputs. Preview with `--dry-run`.          |
+| `lxbrain eval prepare <agent> <case>`           | Create a temporary project and print the question.                |
+| `lxbrain eval score <agent> <case>`             | Score an agent answer from standard input offline.                |
+| `lxbrain agent init codex`                      | Create `AGENTS.md`. Add `--dry-run` to print the guide instead.   |
+| `lxbrain agent init claude`                     | Create `CLAUDE.md`. Add `--dry-run` to print the guide instead.   |
+| `lxbrain agent init gemini`                     | Create `GEMINI.md`. Use `--dry-run` to preview it.                |
+| `lxbrain agent init generic`                    | Create `AGENTS.md` for a compatible tool.                         |
+| `lxbrain agent detect`                          | Check local commands. Add `--models` to query both servers.       |
+| `lxbrain init`                                  | Set up personal notes and optional preferences.                   |
+| `lxbrain configure`                             | Choose assistants, providers and models again.                    |
+| `lxbrain config show`                           | Print saved tool preferences as JSON.                             |
+| `lxbrain profile show`                          | Print the personal profile.                                       |
+| `lxbrain memory show`                           | Print the personal memory.                                        |
+| `lxbrain memory add "text"`                     | Append a personal note with a UTC timestamp.                      |
+| `lxbrain --help` or `-h`                        | Show commands and options.                                        |
+| `lxbrain --version` or `-v`                     | Print the installed version.                                      |
 
 Quote multi-word entries. Use `lxbrain memory add -- "- starts with a dash"` for text beginning with a hyphen. Errors go to standard error and return a nonzero exit code.
 

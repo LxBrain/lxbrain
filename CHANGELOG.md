@@ -2,6 +2,14 @@
 
 LxBrain follows [Semantic Versioning](https://semver.org/).
 
+## 0.7.0 — Unreleased
+
+### Added
+
+- `eval run` compares a local model across five independent cases using a fixed fictional project. Preview requests with `--dry-run` and include answers in a JSON report with `--json`.
+- `eval prepare` creates isolated test directories for agents with no notes, prefilled instructions, project guides or an updated task. `eval score` checks answers from standard input offline.
+- The report separates quoted phrases, exact facts, matching filenames and missing information. It flags ambiguous fields and measures the size of the notes.
+
 ## 0.6.0 — 2026-12-21
 
 ### Added
