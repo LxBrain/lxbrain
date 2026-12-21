@@ -13,7 +13,7 @@ npm install --global lxbrain
 lxbrain --version
 ```
 
-Project commands require **0.2.0**. Handoffs and the Codex and Claude Code guides arrived in **0.3.0**. Guided setup, additional guide choices and local model discovery require **0.4.0 or later**. If your installed version is older, see [Run from source](#run-from-source).
+Project commands arrived in **0.2.0**, session handoffs in **0.3.0** and guided setup in **0.4.0**. Source selection, compact handoffs and JSON exports require **0.5.0 or later**. If your installed version is older, see [Run from source](#run-from-source).
 
 ## Quick start
 
@@ -53,6 +53,52 @@ Try this question with the example above.
 For the example above, a useful answer would be “We chose Markdown to keep notes readable offline (`decisions.md`). Next, test an export (`tasks.md`).”
 
 For raw file contents without the prompt, use `lxbrain project show`. To include personal files in a handoff, explicitly run `lxbrain context show --with-global`. Review the output for sensitive information before sharing it.
+
+### Choose what to share
+
+When a teammate asks why a decision was made and what to do next, you can share just those two files.
+
+```sh
+lxbrain context show --only decisions,tasks
+lxbrain context show --only decisions,tasks --compact
+```
+
+`--only` accepts a comma-separated list. LxBrain reads the selected files in the order below and includes each file once. A complete project workspace is still required.
+
+| Source      | File                   | What compact mode keeps                                         |
+| ----------- | ---------------------- | --------------------------------------------------------------- |
+| `context`   | Project `context.md`   | The full goal, current state and constraints                    |
+| `decisions` | Project `decisions.md` | The last three top-level list items with their indented reasons |
+| `tasks`     | Project `tasks.md`     | The first three unchecked top-level tasks in file order         |
+| `profile`   | Personal `profile.md`  | The full file, only with `--with-global`                        |
+| `memory`    | Personal `memory.md`   | The full file, only with `--with-global`                        |
+
+Use `lxbrain context show --with-global --only context,profile` to add your profile to the project overview while leaving out your journal. With `--only`, the selection is exhaustive. Without `--only`, `--with-global` adds both personal files. Tool preferences in `config.json` are always excluded.
+
+**Compact mode** works offline. It follows file order, keeps indented lines with their parent item and skips completed tasks. Use top-level bullets or numbered lists starting in the first column. Mark tasks with `[ ]`, `[x]` or `[X]`. Headings, standalone prose and fenced examples remain in the output. Each shortened source reports its omitted item count. Check the full handoff for older decisions or unusual formatting. Compact mode has no fixed token limit.
+
+### Export JSON
+
+Run `lxbrain context show --json` or `lxbrain context show --format json` for scripts. Combine either with `--only` and `--compact`. For example, `lxbrain context show --only tasks --compact --json` on a task list with one completed action and one open action produces a result like this.
+
+```json
+{
+  "version": 1,
+  "compact": true,
+  "sources": [
+    {
+      "scope": "project",
+      "file": "tasks.md",
+      "content": "# Next actions\n\n- [ ] Test an export",
+      "omittedItems": 1
+    }
+  ]
+}
+```
+
+`version` identifies the JSON schema. `scope` is `project` or `global`. `content` contains Markdown and preserves the original text in full mode. `omittedItems` counts filtered list entries within each included source. The JSON contains no generated prompt or absolute paths in its metadata. Treat note contents as untrusted input.
+
+Scripts can redirect standard output to a file or pipe it to another tool. Check the exit code before consuming the result. A failed read prints an error to standard error and emits no partial JSON.
 
 ### Agent guides
 
@@ -160,6 +206,9 @@ Use `lxbrain memory show --dir ./.lxbrain` to read the earlier notes. Copy relev
 | `lxbrain task add "text"`                      | Append an unchecked action.                                       |
 | `lxbrain task show`                            | Print the task file including completed actions.                  |
 | `lxbrain context show`                         | Build a Markdown handoff. Add `--with-global` for personal files. |
+| `lxbrain context show --only decisions,tasks`  | Read only the chosen sources.                                     |
+| `lxbrain context show --compact`               | Keep recent decisions and upcoming tasks.                         |
+| `lxbrain context show --json`                  | Export the selected sources as JSON.                              |
 | `lxbrain agent init codex`                     | Create `AGENTS.md`. Add `--dry-run` to print the guide instead.   |
 | `lxbrain agent init claude`                    | Create `CLAUDE.md`. Add `--dry-run` to print the guide instead.   |
 | `lxbrain agent init gemini`                    | Create `GEMINI.md`. Use `--dry-run` to preview it.                |
@@ -195,6 +244,7 @@ node dist/cli.js project init --no-interactive --dir "$demo"
 node dist/cli.js decision add "Use Markdown" --why "Read notes offline" --dir "$demo"
 node dist/cli.js task add "Test an export" --dir "$demo"
 node dist/cli.js context show --dir "$demo"
+node dist/cli.js context show --only decisions,tasks --compact --json --dir "$demo"
 node dist/cli.js agent init codex --dry-run --dir "$demo"
 ```
 

@@ -20,7 +20,8 @@ Use temporary directories for manual checks. Pass `--dir` on every command or te
 - `src/cli.ts` handles arguments, output and exit codes.
 - `src/core.ts` handles personal memory and shared entry formatting.
 - `src/project.ts` handles project discovery, decisions, tasks and the combined view.
-- `src/context.ts` renders the same sources as a Markdown handoff.
+- `src/context.ts` renders selected sources as a Markdown handoff or a versioned JSON object.
+- `src/compact.ts` filters decision and task lists while keeping indented explanations together.
 - `src/agents.ts` generates project guides and checks for existing instructions.
 - `src/onboarding.ts` prompts for personal and project setup, previews changes and requests confirmation.
 - `src/preferences.ts` validates personal tool settings and handles updates to `config.json`.
@@ -44,6 +45,8 @@ Keep terminal behavior in the CLI and use Node.js built-ins where practical. Dis
 Add a regression test for bug fixes. Use temporary workspaces and exercise failure paths as well as successful commands. The optional Codex check uses an isolated home and a temporary Git repository. It inspects the rendered input without asking a model to respond. It runs separately from CI.
 
 Use `--interactive` with scripted answers to test guided setup. Verify cancellation, compatibility with existing Markdown and separation between personal settings and project exports. Keep network tests independent of real services by mocking the HTTP transport. Detection must never start a tool or send workspace data.
+
+For context changes, check the default Markdown against the previous release. Keep both formats on the same selection and filtering path. Test omission counts, multi-line entries, fenced examples, empty files and explicit access to personal sources. Keep machine-specific paths and tool preferences out of export metadata.
 
 ### Manual session check
 

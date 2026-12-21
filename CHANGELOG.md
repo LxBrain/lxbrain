@@ -2,6 +2,16 @@
 
 LxBrain follows [Semantic Versioning](https://semver.org/).
 
+## 0.5.0 — Unreleased
+
+### Added
+
+- `context show --only decisions,tasks` selects sources before reading their content. The personal `profile` and `memory` sources also require `--with-global`.
+- `context show --compact` keeps the last three decisions and the first three open tasks in file order. It retains indented reasons and reports how many list items were omitted.
+- `context show --json` and `--format json` export a versioned object with scope, filename, content and omission count for each source. Selection and compact mode work in both formats.
+
+The default Markdown handoff, project view, agent guides and workspace files remain unchanged.
+
 ## 0.4.0 — 2026-12-21
 
 ### Added
