@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
+import http from 'node:http';
+import { PassThrough } from 'node:stream';
 import test from 'node:test';
 import { scoreAnswer } from '../../dist/benchmark.js';
+import { evaluate } from '../../dist/evaluation.js';
 
 const answer = [
   'goal | Deliver 43 notebooks to Dune Hall | context.md',
@@ -9,6 +12,42 @@ const answer = [
   'next | Print 7 ivory samples | tasks.md',
   'budget | unknown | -',
 ].join('\n');
+
+test('one stalled answer preserves earlier cases and never retries the same inference', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let chats = 0;
+  const send = t.mock.method(http, 'request', (options, callback) => {
+    const request = new PassThrough({ autoDestroy: false });
+    const chat = options.path === '/api/chat';
+    request.on('finish', () => {
+      if (chat && ++chats === 3) {
+        t.mock.timers.tick(120000);
+        assert.ok(request.destroyed);
+        return;
+      }
+      const response = new PassThrough();
+      response.statusCode = 200;
+      callback(response);
+      response.end(
+        JSON.stringify(
+          chat
+            ? { done: true, message: { role: 'assistant', content: answer } }
+            : { details: { format: 'gguf' } },
+        ),
+      );
+      request.destroy();
+    });
+    return request;
+  });
+  const report = JSON.parse(await evaluate(['run'], 'ollama', 'example', false, true));
+  assert.deepEqual(
+    report.results.map((r) => r.status),
+    ['complete', 'complete', 'timeout', 'complete', 'complete'],
+  );
+  assert.equal(report.results[2].matches, undefined);
+  assert.equal(report.results[3].matches, 4);
+  assert.equal(send.mock.callCount(), 10);
+});
 
 test('four exact quotes with matching files and an explicit gap pass independent checks', () => {
   for (const scenario of ['full', 'compact']) {

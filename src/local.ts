@@ -10,6 +10,7 @@ export const servers = {
 
 const hostname = '127.0.0.1';
 const maxBytes = 1024 * 1024;
+export class InferenceTimeoutError extends Error {}
 
 export function chatURL(provider: Provider): string {
   const { port, chat } = servers[provider];
@@ -91,7 +92,8 @@ export async function localJSON(
             receive,
           );
     const timer = setTimeout(() => {
-      reject(new Error(`${name} request timed out.`));
+      const message = `${name} request timed out.`;
+      reject(operation === 'chat' ? new InferenceTimeoutError(message) : new Error(message));
       request.destroy();
     }, timeout);
     request.on('close', () => clearTimeout(timer));

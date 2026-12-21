@@ -192,7 +192,7 @@ lxbrain eval run --provider lmstudio --model my-model --json > studio.json
 
 Repeat with another model to compare results. Each run uses the same question in five fresh conversations and the same local server checks as `chat`. Both `--provider` and `--model` are required. Use `--json` to retain complete answers and field checks for review.
 
-Evaluation requests up to 384 generated tokens per answer using [Ollama's `num_predict`](https://docs.ollama.com/modelfile#parameter) or [LM Studio's `max_tokens`](https://lmstudio.ai/docs/developer/openai-compat/chat-completions). When the server reports a generation limit, the result is marked `limit` and left unscored. The remaining cases still run. A failed request stops the run and reports the case on standard error.
+Evaluation requests up to 384 generated tokens per answer using [Ollama's `num_predict`](https://docs.ollama.com/modelfile) or [LM Studio's `max_tokens`](https://lmstudio.ai/docs/developer/openai-compat/chat-completions). If the server reports a generation limit (`limit`) or inference takes longer than two minutes (`timeout`), that case stays unscored. The remaining cases still run. Other errors, including failed model checks, stop the run and report the case on standard error.
 
 | Case      | What the local model receives                                 | What to check                               |
 | --------- | ------------------------------------------------------------- | ------------------------------------------- |

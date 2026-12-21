@@ -14,21 +14,23 @@ import {
   scoreAnswer,
 } from './benchmark.js';
 import { AnswerLimitError, chatRequest, localTarget, sendChat, type Target } from './chat.js';
+import { InferenceTimeoutError } from './local.js';
 import { createText } from './storage.js';
 
 type AgentCase = (typeof agentCases)[number];
 type Score = ReturnType<typeof scoreAnswer>;
 const maxTokens = 384;
-type Limited = { scenario: Score['scenario']; noteBytes: number; status: 'limit' };
+type Incomplete = { scenario: Score['scenario']; noteBytes: number; status: 'limit' | 'timeout' };
+type ModelResult = (Score & { status: 'complete'; answer: string; noteBytes: number }) | Incomplete;
 const json = (value: unknown) => JSON.stringify(value, null, 2) + '\n';
 
-function summary(results: ((Score & { noteBytes?: number }) | Limited)[]): string {
+function summary(results: ((Score & { noteBytes?: number }) | Incomplete)[]): string {
   const ratio = (value: number, total: number) => (total ? `${value}/${total}` : '-');
   const lines = [
     ['Case', 'Quotes', 'Facts', 'Sources', 'Unknown', 'Mismatch', 'Review', 'Extra', 'Bytes'],
     ...results.map((r) =>
       !('matches' in r)
-        ? [r.scenario, 'limit', '-', '-', '-', '-', '-', '-', r.noteBytes]
+        ? [r.scenario, r.status, '-', '-', '-', '-', '-', '-', r.noteBytes]
         : [
             r.scenario,
             ratio(r.quotes, r.expectedFacts),
@@ -64,16 +66,16 @@ async function runModels(target: Target, dryRun: boolean, asJSON: boolean): Prom
     return { scenario, noteBytes: Buffer.byteLength(notes), url, body };
   });
   if (dryRun) return json({ ...header, requests });
-  const results: ((Score & { status: 'complete'; answer: string; noteBytes: number }) | Limited)[] =
-    [];
+  const results: ModelResult[] = [];
   for (const { scenario, noteBytes, body } of requests) {
     // Separate one-turn calls avoid giving later cases the previous answers.
     let answer: string;
     try {
       answer = await sendChat(target.provider, body);
     } catch (error) {
-      if (error instanceof AnswerLimitError) {
-        results.push({ scenario, noteBytes, status: 'limit' });
+      if (error instanceof AnswerLimitError || error instanceof InferenceTimeoutError) {
+        const status = error instanceof AnswerLimitError ? 'limit' : 'timeout';
+        results.push({ scenario, noteBytes, status });
         continue;
       }
       const message = error instanceof Error ? error.message : 'Local request failed.';
@@ -85,8 +87,8 @@ async function runModels(target: Target, dryRun: boolean, asJSON: boolean): Prom
   return (
     `${benchmark}   ${target.provider} / ${target.model}\n\n` +
     summary(results) +
-    (results.some((r) => r.status === 'limit')
-      ? 'Answers cut off by a generation limit are unscored.\n'
+    (results.some((r) => r.status !== 'complete')
+      ? 'Cases that reach a generation limit or time out are unscored.\n'
       : '') +
     'Use --json to include individual answers and field checks.\n'
   );
