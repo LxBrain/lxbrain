@@ -1,6 +1,7 @@
 import {
   closeSync,
   constants,
+  fstatSync,
   lstatSync,
   mkdirSync,
   openSync,
@@ -101,5 +102,42 @@ export function appendText(directory: string, name: string, content: string): vo
     writeFileSync(file, content);
   } finally {
     closeSync(file);
+  }
+}
+
+export interface ReviewedAppend {
+  file: 'decisions.md' | 'tasks.md';
+  original: string;
+  addition: string;
+}
+
+// Keep the checked descriptors open. Never truncate someone's notes to roll
+// back a partial I/O failure, as another writer could have appended too.
+export function appendReviewed(directory: string, changes: ReviewedAppend[]): void {
+  const pending: { fd: number; addition: string }[] = [];
+  try {
+    for (const { file, original, addition } of changes) {
+      const fd = openExisting(directory, file, constants.O_RDWR | constants.O_APPEND);
+      pending.push({ fd, addition });
+      const stat = fstatSync(fd);
+      if (!stat.isFile() || stat.nlink !== 1) {
+        throw new Error(`Expected a regular file without hard links at ${file}. No files changed.`);
+      }
+      if (!readFileSync(fd).equals(Buffer.from(original))) {
+        throw new Error(
+          `${file} changed during review. No files changed. Review the session again.`,
+        );
+      }
+    }
+    try {
+      for (const { fd, addition } of pending) writeFileSync(fd, addition);
+    } catch (cause) {
+      throw new Error(
+        'The session may be partially saved. Check decisions.md and tasks.md before retrying.',
+        { cause },
+      );
+    }
+  } finally {
+    for (const { fd } of pending) closeSync(fd);
   }
 }

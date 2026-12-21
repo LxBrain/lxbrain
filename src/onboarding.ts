@@ -1,6 +1,6 @@
 import { basename } from 'node:path';
-import { stdin, stdout } from 'node:process';
-import { createInterface } from 'node:readline';
+import { stdout } from 'node:process';
+import { confirm, withPrompts, type Ask } from './prompts.js';
 import { guideFiles, initializeAgent, isAgent, planAgent, type Agent } from './agents.js';
 import { detectTools, discoverModels, providers, validModel, type Provider } from './detection.js';
 import {
@@ -25,17 +25,6 @@ const assistants: Record<Assistant, string> = {
   chatgpt: 'ChatGPT (manual)',
   other: 'Other (manual)',
 };
-
-type Ask = (label: string) => Promise<string>;
-
-async function confirm(ask: Ask, label: string): Promise<boolean> {
-  for (;;) {
-    const answer = (await ask(label + ' [y/N] ')).toLowerCase();
-    if (['y', 'yes'].includes(answer)) return true;
-    if (['n', 'no', ''].includes(answer)) return false;
-    stdout.write('Please enter y or n.\n');
-  }
-}
 
 async function select<T extends string>(
   ask: Ask,
@@ -241,37 +230,10 @@ export async function onboard(
   if (mode === 'configure' && create)
     throw new Error('Run "lxbrain init" before configuring preferences.');
 
-  // A single iterator keeps pasted lines in order, even while a lookup is pending.
-  const terminal = !!(stdin.isTTY && stdout.isTTY);
-  const lines = createInterface({ input: stdin, output: stdout, crlfDelay: Infinity, terminal });
-  const iterator = lines[Symbol.asyncIterator]();
-  let closed = false;
-  lines.on('close', () => {
-    closed = true;
-  });
-  lines.on('SIGINT', () => lines.close());
-  const ask: Ask = async (label) => {
-    const cancelled = 'Setup cancelled before confirmation. No files changed.';
-    if (terminal) {
-      if (closed) throw new Error(cancelled);
-      lines.setPrompt(label);
-      lines.prompt();
-    } else {
-      // The pipe may already be closed while the iterator still has answers.
-      stdout.write(label + '\n');
-    }
-    const line = await iterator.next();
-    if (line.done) throw new Error(cancelled);
-    const answer = line.value.trim();
-    if (/\p{Cc}/u.test(answer)) throw new Error('Control characters are not allowed.');
-    return answer;
-  };
-  try {
+  return withPrompts('Setup cancelled before confirmation. No files changed.', async (ask) => {
     const result = isProject
       ? await project(ask, dir, globalDir, create)
       : await personal(ask, dir, create, mode === 'configure');
     return result + '\n';
-  } finally {
-    lines.close();
-  }
+  });
 }

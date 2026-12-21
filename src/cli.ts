@@ -9,6 +9,7 @@ import { evaluate } from './evaluation.js';
 import { onboard } from './onboarding.js';
 import { formatPreferences, readPreferences } from './preferences.js';
 import { resume } from './resume.js';
+import { closeSession } from './session.js';
 import { addMemory, initialize, readMemory, readProfile, resolveDirectory } from './core.js';
 import {
   addDecision,
@@ -41,6 +42,10 @@ Project workspace (nearest .lxbrain, stopping at a Git root):
   task show           Print tasks.md
 
 Session handoff:
+  session close       Review and append a decision with its reason or a task
+    --decision <text> Pair with --why <reason>
+    --next <text>     Append a task after earlier open actions
+    --yes             Save explicit entries without a prompt (preview with --dry-run)
   resume              Read goal, last decision, reason and next task with lines
   context inspect     List selected files, UTF-8 bytes and omitted item counts
   context show        Print a handoff with source labels (Markdown by default)
@@ -75,8 +80,8 @@ Evaluation (fictional notes only, add --json for details):
 Options:
   --dir <path>        Use this exact workspace directory for the command
   --with-global       Allow personal notes in project show, context or chat
-  --dry-run           Preview agent instructions, local chat or evaluation
-  -i, --interactive   Force guided setup or read chat turns from redirected input
+  --dry-run           Preview a session, guide, local chat or evaluation
+  -i, --interactive   Force guided setup, session review or chat with piped input
   --no-interactive    Skip prompts on init or project init
   --models            List model IDs from local Ollama and LM Studio servers
   -h, --help          Show this help
@@ -119,6 +124,9 @@ async function run(args: string[]): Promise<string> {
     options: {
       dir: { type: 'string', multiple: true },
       why: { type: 'string', multiple: true },
+      decision: { type: 'string', multiple: true },
+      next: { type: 'string', multiple: true },
+      yes: { type: 'boolean' },
       'with-global': { type: 'boolean' },
       only: { type: 'string', multiple: true },
       'max-bytes': { type: 'string', multiple: true },
@@ -148,6 +156,28 @@ async function run(args: string[]): Promise<string> {
   const add = action === 'add' && positionals.length === 3 && entry !== undefined;
   const withGlobal = values['with-global'];
   const why = values.why?.[0];
+  if (command === 'session' && action === 'close') {
+    const allowed = ['dir', 'decision', 'why', 'next', 'yes', 'dry-run', 'interactive'];
+    if (positionals.length !== 2 || Object.keys(values).some((key) => !allowed.includes(key))) {
+      throw new Error(
+        'Usage: lxbrain session close [--decision <text> --why <reason>] [--next <task>] [--dry-run | --yes]',
+      );
+    }
+    if ((values.decision?.length ?? 0) > 1 || (values.next?.length ?? 0) > 1) {
+      throw new Error('Specify --decision and --next at most once.');
+    }
+    return closeSession(projectLocation(option).directory, {
+      decision: values.decision?.[0],
+      why,
+      next: values.next?.[0],
+      interactive: !!values.interactive,
+      dryRun: !!values['dry-run'],
+      yes: !!values.yes,
+    });
+  }
+  if (values.decision || values.next || values.yes) {
+    throw new Error('Use --decision, --next and --yes only with "session close".');
+  }
   const chatting = command === 'chat' && positionals.length <= 2;
   const inspect = command === 'context' && action === 'inspect' && positionals.length === 2;
   const context = (command === 'context' && show) || inspect;

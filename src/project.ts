@@ -45,23 +45,27 @@ export function initializeProject(directory: string): boolean {
   return initializeFiles(directory, projectTemplates);
 }
 
+export function decisionEntry(decision: string, why: string, now = new Date()): string {
+  const choice = entryText(decision, 'A decision');
+  const reason = entryText(why, 'The reason', '    ');
+  return `\n- ${now.toISOString()} — ${choice}\n  - **Why** ${reason}\n`;
+}
+
+export function taskEntry(text: string): string {
+  return `\n- [ ] ${entryText(text, 'A task')}\n`;
+}
+
 export function addDecision(
   directory: string,
   decision: string,
   why: string,
   now = new Date(),
 ): void {
-  const choice = entryText(decision, 'A decision');
-  const reason = entryText(why, 'The reason', '    ');
-  appendText(
-    directory,
-    'decisions.md',
-    `\n- ${now.toISOString()} — ${choice}\n  - **Why** ${reason}\n`,
-  );
+  appendText(directory, 'decisions.md', decisionEntry(decision, why, now));
 }
 
 export function addTask(directory: string, text: string): void {
-  appendText(directory, 'tasks.md', `\n- [ ] ${entryText(text, 'A task')}\n`);
+  appendText(directory, 'tasks.md', taskEntry(text));
 }
 
 export function readProjectFile(directory: string, kind: 'task' | 'decision'): string {

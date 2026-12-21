@@ -46,7 +46,9 @@ try {
     'dist/onboarding.js',
     'dist/preferences.js',
     'dist/project.js',
+    'dist/prompts.js',
     'dist/resume.js',
+    'dist/session.js',
     'dist/storage.js',
     'dist/templates.js',
     'package.json',
@@ -140,6 +142,21 @@ try {
   const guides = JSON.parse(cli('agent', 'status', '--json')).guides;
   assert.equal(guides.length, 7);
   assert.ok(guides.every((guide) => guide.status === 'installed'));
+  const session = [
+    'session',
+    'close',
+    '--decision',
+    'Use A6',
+    '--why',
+    'Fits a pocket',
+    '--next',
+    'Check labels',
+  ];
+  assert.match(cli(...session, '--dry-run'), /Preview only/);
+  assert.doesNotMatch(cli('task', 'show'), /Check labels/);
+  assert.match(cli(...session, '--yes'), /earlier task/);
+  assert.equal(JSON.parse(cli('resume', '--json')).decision.text, 'Use A6');
+  assert.match(cli('task', 'show'), /Check labels/);
   stdout.write(
     `Verified ${archive.id}: ${archive.files.length} files, offline installation and CLI passed.\n`,
   );
