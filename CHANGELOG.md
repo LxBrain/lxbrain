@@ -2,6 +2,15 @@
 
 LxBrain follows [Semantic Versioning](https://semver.org/).
 
+## 0.9.0
+
+### Added
+
+- `session close` reviews a decision and its reason, a task, or both before appending them to project Markdown. Interactive use asks for confirmation. Scripts can preview explicit entries with `--dry-run` and save them with `--yes`.
+- Session review reports an earlier open task by line number, detects unfinished code fences and rechecks every target before the first append.
+
+The existing commands, personal settings, guide templates and project file format remain compatible.
+
 ## 0.8.0 — 2026-12-21
 
 ### Added

@@ -13,7 +13,7 @@ npm install --global lxbrain
 lxbrain --version
 ```
 
-**New in 0.8.0** — [Read project facts with line references](#resume-a-session), [measure notes before sharing](#measure-notes-before-sharing) and [check project guides](#agent-guides). Existing notes and guides need no migration. If you prefer to try the CLI without a global install, see [Run from source](#run-from-source).
+**New in 0.9.0** — [Close a session](#close-a-session) by reviewing a decision, its reason and a follow-up task together. Existing notes and guides need no migration. To try the CLI without a global install, see [Run from source](#run-from-source).
 
 ## Quick start
 
@@ -43,6 +43,23 @@ When creating a workspace in a terminal, LxBrain asks questions and waits for co
 **Upgrading from 0.3.0** needs no migration. Use `lxbrain init -i` to add preferences while keeping your existing profile and memory. Run `lxbrain project init -i` at the project root to add guides without rewriting project notes. Plain `init` commands leave initialized workspaces alone.
 
 **Scripts and CI** can use `lxbrain init --no-interactive` and `lxbrain project init --no-interactive` to create only Markdown templates. This is also the default when input or output is redirected or `CI` is set. Use `-i` or `--interactive` to request the questions explicitly.
+
+## Close a session
+
+Run `lxbrain session close` in a terminal when you finish work. You can record a decision and its reason, a task, or both. Press Enter to skip the decision or task. Review the additions and the project directory. Only `y` or `yes` saves the entries. An empty confirmation or a cancelled prompt leaves the notes unchanged.
+
+For scripts, supply a single line per field. Preview the changes first, then use `--yes` to save them.
+
+```sh
+lxbrain session close --decision "Use A6 cards" --why "They fit a pocket" --next "Print a sample" --dry-run
+lxbrain session close --decision "Use A6 cards" --why "They fit a pocket" --next "Print a sample" --yes
+lxbrain resume
+```
+
+- Pair `--decision` with `--why`. Use `--next` on its own for a task. Scripts need explicit entries with `--dry-run` or `--yes`, or `-i` to opt into guided input. Command arguments may appear in shell history.
+- The command appends to `decisions.md` and `tasks.md` using the existing Markdown format. It leaves earlier tasks in place and identifies the first open one by line number. Mark completed tasks `[x]` in your editor. Each confirmed run adds a new entry.
+- LxBrain checks every target again before writing. If a reviewed note changed or has an unclosed code fence, review the files and retry. The two appends are separate filesystem writes. After a disk error or interruption, inspect both files before repeating the command.
+- The command uses only the supplied text and local project notes. It never imports transcripts, reads personal preferences or calls a model.
 
 ## Resume a session
 
@@ -335,6 +352,7 @@ Use `lxbrain memory show --dir ./.lxbrain` to read the earlier notes. Copy relev
 | `lxbrain decision show`                         | Print the decision log.                                           |
 | `lxbrain task add "text"`                       | Append an unchecked action.                                       |
 | `lxbrain task show`                             | Print the task file including completed actions.                  |
+| `lxbrain session close`                         | Review a decision, reason or follow-up task before saving.        |
 | `lxbrain resume`                                | See project facts with line references. Add `--json` for scripts. |
 | `lxbrain context inspect`                       | Measure selected notes without printing their contents.           |
 | `lxbrain context show`                          | Build a Markdown handoff. Add `--with-global` for personal files. |
