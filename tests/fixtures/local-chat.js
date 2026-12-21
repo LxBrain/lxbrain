@@ -41,6 +41,10 @@ function respond(options, callback, request, body) {
       result = { error: 'private-error-body' };
     }
     if (model === 'partial') result.done = false;
+    if (model === 'limited' && !body.messages[1].content.includes('Project files')) {
+      result.done_reason = 'length';
+      message.content = 'untrusted partial answer';
+    }
     if (model === 'tool') message.tool_calls = [{ function: { name: 'unrequested' } }];
   } else if (path === '/v1/chat/completions') {
     result = {

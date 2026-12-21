@@ -13,14 +13,16 @@ const cwd = join(root, 'src');
 const isolated = {
   PATH: env.PATH,
   TMPDIR: temp,
+  TEMP: temp,
+  TMP: temp,
   HOME: temp,
   USERPROFILE: temp,
   CODEX_HOME: join(temp, 'codex-home'),
   LXBRAIN_HOME: join(temp, 'personal'),
 };
 
-function run(command, args) {
-  return execFileSync(command, args, { cwd, env: isolated, encoding: 'utf8' });
+function run(command, args, directory = cwd) {
+  return execFileSync(command, args, { cwd: directory, env: isolated, encoding: 'utf8' });
 }
 
 try {
@@ -37,6 +39,20 @@ try {
     'The guide included a private project note.',
   );
   stdout.write('Codex discovered AGENTS.md from a subdirectory without embedding project notes.\n');
+  for (const scenario of ['none', 'manual', 'full', 'updated']) {
+    const { directory } = JSON.parse(
+      run(execPath, [cli, 'eval', 'prepare', 'codex', scenario, '--json']),
+    );
+    run('git', ['init', '-q'], directory);
+    const rendered = run('codex', ['debug', 'prompt-input'], directory);
+    assert.equal(
+      rendered.includes('lxbrain context show'),
+      scenario === 'full' || scenario === 'updated',
+    );
+    assert.equal(rendered.includes('ORME-27'), scenario === 'manual');
+    assert.equal(rendered.includes('NEFLE-82'), false);
+  }
+  stdout.write('Verified the four evaluation inputs in Codex without calling a model.\n');
 } finally {
   rmSync(temp, { recursive: true, force: true });
 }
