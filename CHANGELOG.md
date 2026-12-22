@@ -2,6 +2,13 @@
 
 LxBrain follows [Semantic Versioning](https://semver.org/).
 
+## 1.0.1
+
+### Changed
+
+- The README now shows how to continue a study session in another AI assistant, what stays on your device and what you choose to share.
+- The npm description and keywords highlight portable personal memory. Commands, note formats and dependencies are unchanged.
+
 ## 1.0.0
 
 ### Added

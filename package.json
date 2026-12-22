@@ -1,7 +1,7 @@
 {
   "name": "lxbrain",
-  "version": "1.0.0",
-  "description": "Local Markdown memory for AI agents. Keep personal notes, project decisions and next actions across sessions.",
+  "version": "1.0.1",
+  "description": "Portable personal memory for AI assistants. Save goals, decisions and next steps in local Markdown notes and choose what to share across chats.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -12,10 +12,18 @@
     "url": "https://github.com/LxBrain/lxbrain/issues"
   },
   "keywords": [
-    "ai-agents",
-    "cli",
+    "ai-memory",
+    "personal-memory",
+    "ai-assistants",
+    "personal-knowledge-management",
     "local-first",
     "markdown",
+    "note-taking",
+    "context-management",
+    "ai-agents",
+    "ollama",
+    "lm-studio",
+    "cli",
     "memory"
   ],
   "type": "module",

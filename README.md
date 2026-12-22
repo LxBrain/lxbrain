@@ -1,33 +1,60 @@
-# LxBrain
+# LxBrain — Portable personal memory for AI assistants
 
-**Local Markdown memory for AI agents.** Save a decision, the reason behind it and the next step. Pick up work in a new session, even when you change tools.
+<img src="https://raw.githubusercontent.com/LxBrain/lxbrain/main/.github/brand/lxbrain.png" width="72" height="72" align="right" alt="" />
 
-LxBrain keeps personal notes in your home directory and project notes alongside your code. Notes and exports work offline, need no account and remain editable in a text editor. The CLI has no runtime dependencies. Optional chat uses a local model server you run.
+**Your memory. Any AI.**
+
+Pick up where you left off, even when you switch AI assistants. LxBrain keeps your goals, decisions and next steps in plain text files on your device. You choose which details to bring into a new chat.
+
+## What you can take to a new chat
+
+Yesterday you studied volcanoes with one assistant. Today you want another to quiz you. Four lines give it a starting point.
+
+> **Goal** — Prepare for my geography exam\
+> **Decision** — Use flashcards\
+> **Reason** — I remember more when I answer from memory\
+> **Next** — Draw a caldera
+
+Paste those lines into a new chat and ask, “What should I label on my drawing? Quiz me on each part.” You can try this example before installing anything.
+
+You can use the same format to remember why a client chose a design, pick up a trip itinerary with a friend or continue a software project in a different coding tool.
+
+## How it works
+
+- **Write down what matters.** LxBrain saves the notes you enter as Markdown files you can read and edit offline. You can keep a [personal profile](#personal-and-project-memory) separate from the notes for each activity.
+- **Choose what to share.** Review a [short summary](#prepare-a-handoff) or [select specific notes](#choose-what-to-share). Copy the text into a chat such as ChatGPT or Claude. LxBrain does not import conversations or sync accounts.
+- **Use your preferred tools.** You can also [chat with a local model](#chat-with-a-local-model) through Ollama or LM Studio, or set up [guides for Codex, Claude Code and Gemini CLI](#agent-guides).
+
+[Install LxBrain](#installation) · [Try the study example](#quick-start) · [Find a command](#commands) · [Read about privacy](#editing-and-privacy) · [GitHub](https://github.com/LxBrain/lxbrain)
 
 ## Installation
 
-Use Node.js 22 or later. To install the latest published version from [npm](https://www.npmjs.com/package/lxbrain), run the following commands.
+LxBrain is currently a command-line tool. You need a terminal and [Node.js](https://nodejs.org/) 22 or later. Install [LxBrain from npm](https://www.npmjs.com/package/lxbrain) and check the version.
 
 ```sh
 npm install --global lxbrain
 lxbrain --version
 ```
 
-**Version 1.0** adds [a readiness check and a four-field handoff](#prepare-a-handoff). Existing notes and guides need no migration. To try the CLI without a global install, see [Run from source](#run-from-source).
+You can write notes and prepare summaries offline without an account or an AI model. The CLI has no runtime dependencies. To try it without a global install, see [Run from source](#run-from-source).
 
 ## Quick start
 
-Run `lxbrain init` once to set up a personal profile and choose your tools. You can skip this step and start directly with a project.
-
-From the project root, run `lxbrain project init`. Enter a goal such as “Make project notes portable” when prompted. If the notes are private, add `.lxbrain/` to your project's ignore rules before committing changes.
-
-At the end of a session, review your decision and next action. Run the following in a terminal and confirm the additions when ready.
+Create a folder for your study notes and open a terminal there. LxBrain calls each activity a project.
 
 ```sh
-lxbrain session close --decision "Use Markdown" --why "Read notes offline" --next "Test an export"
+lxbrain project init
 ```
 
-Open another terminal in the project or a subdirectory. You can now pick up the work without a model.
+Enter `Prepare for my geography exam` as the goal. Choose `none` for assistant guides and confirm with `yes`. LxBrain creates a `.lxbrain/` folder for your notes. If you use Git and the notes are private, add `.lxbrain/` to your ignore rules before committing.
+
+Record the decision and your next step. Review the entries and type `yes` to save them.
+
+```sh
+lxbrain session close --decision "Use flashcards" --why "I remember more when I answer from memory" --next "Draw a caldera"
+```
+
+The next day, open the same folder and run these commands to see [where you left off](#resume-a-session), check for missing details and prepare a summary for a new chat.
 
 ```sh
 lxbrain resume
@@ -35,9 +62,9 @@ lxbrain session check
 lxbrain session handoff
 ```
 
-Edit `.lxbrain/context.md` to describe the project goal and current state. When you finish an action, change `[ ]` to `[x]` in `.lxbrain/tasks.md`.
+Read the summary before pasting it into your next chat. It includes the four facts above with references to your notes. Once you finish the drawing, change `[ ]` to `[x]` in `.lxbrain/tasks.md`.
 
-Review the handoff before pasting it into a new chat. For an assistant with file access, you can [install a project guide](#agent-guides). With an existing local model, you can [ask a question about these notes](#chat-with-a-local-model).
+You can also run `lxbrain init` to set up a personal profile and choose your tools. This step is optional.
 
 ## Guided setup
 
@@ -70,13 +97,13 @@ lxbrain resume
 
 ## Resume a session
 
-Run `lxbrain resume` from the project or a subdirectory to see the current facts offline. For example, after the quick start with a blank project goal, you get the following output.
+Run `lxbrain resume` from the project or a subdirectory to see the current facts offline. The [quick start](#quick-start) gives this result before you check off the drawing.
 
 ```text
-Goal — unknown
-Decision — Use Markdown [decisions.md:3]
-Reason — Read notes offline [decisions.md:4]
-Next — Test an export [tasks.md:3]
+Goal — Prepare for my geography exam [context.md:5]
+Decision — Use flashcards [decisions.md:3]
+Reason — I remember more when I answer from memory [decisions.md:4]
+Next — Draw a caldera [tasks.md:3]
 ```
 
 LxBrain reads only the three project notes. It uses their structure and file order, so no model or personal setup is needed.
@@ -109,17 +136,17 @@ For automation, `lxbrain session check --json` returns `version: 1`, a Boolean `
 | `2`       | The check succeeded and printed a report with gaps or ambiguity.                      |
 | `1`       | An invalid command or inaccessible workspace prevented the check. See standard error. |
 
-For example, to switch assistants while studying, write “Review volcanoes” under `## Goal`. Record the decision “Use flashcards” with the reason “Practice recall” and the task “Draw a caldera”. Paste `lxbrain session handoff` into a fresh chat. After finishing the drawing, mark it `[x]` and add “Explain a fault” with `lxbrain task add "Explain a fault"`. Run the handoff again. Only the new task should appear.
+After finishing the drawing in the [study example](#quick-start), mark it `[x]` in `.lxbrain/tasks.md`. Add another task with `lxbrain task add "Explain how a caldera forms"`. Run `lxbrain session handoff` again. The next step now reflects your progress.
 
 ### Share the full notes
 
 Run `lxbrain context show` from the project or a subdirectory. It prints a Markdown prompt followed by the full text of each project file in a separate fenced block. Review it before pasting it into a new session. The CLI reads the files again on every call, so manual edits appear immediately.
 
-Try this question with the example above.
+Try this question with the [study example](#quick-start) before checking off your first task.
 
 > What did we decide, why, and what should we do next? Cite the source files.
 
-For the example above, a useful answer would be “We chose Markdown to keep notes readable offline (`decisions.md`). Next, test an export (`tasks.md`).”
+A useful answer would be “You chose flashcards because recalling the answer helps you remember it (`decisions.md`). Next, draw a caldera (`tasks.md`).”
 
 For raw file contents without the prompt, use `lxbrain project show`. To include personal files in a handoff, explicitly run `lxbrain context show --with-global`. Review the output for sensitive information before sharing it.
 
@@ -450,4 +477,4 @@ Run `npm run check` to lint, check formatting, compile, run tests and verify an 
 
 ## License
 
-[MIT](./LICENSE) © 2026 LxBrain
+[MIT](https://github.com/LxBrain/lxbrain/blob/main/LICENSE) © 2026 LxBrain
